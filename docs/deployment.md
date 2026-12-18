@@ -37,4 +37,8 @@ Configure the `AUTH_RATE_*` variables for the deployment, taking shared proxy so
 
 Before public onboarding, review the prototype notice, validate the live permission grants and deletion flow, and establish backup and external AI provider retention and deletion policies. [Privacy and consent design](privacy-and-consent.md)
 
+For chat, grant the runtime role `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `mindreflect.conversations`, and `SELECT` and `INSERT` on `mindreflect.messages`. Child message and insight removal uses the existing cascades. Load `GROQ_API_KEY` through the backend secret configuration. Set the Groq model, context size, and limits for the deployment and verify its ability to call the configured HTTPS endpoint. The key never belongs in frontend build variables. Review provider retention and portable safety requirements before enabling real-user AI processing. Local mock verification does not establish live Groq behaviour. [Chatbot architecture](chatbot-architecture.md)
+
+For manual mood tracking, grant the runtime role `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `mindreflect.mood_entries`. The account deletion cascade and Flyway-managed uniqueness constraints also apply. [Mood tracking](mood-tracking.md)
+
 Flyway V1 and authentication are verified locally. Supabase provisioning, production migrations, and deployed browser verification are pending.

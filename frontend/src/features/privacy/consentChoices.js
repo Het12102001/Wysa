@@ -2,7 +2,7 @@ export const optionalConsents = [
   {
     type: 'AI_PROCESSING',
     title: 'AI processing',
-    description: 'Allow an external AI provider to process relevant content for future AI features.',
+    description: 'Allow Groq to process messages you send and a limited history from the same conversation.',
     disabled: 'AI chat, conversation analysis, and AI reports stay unavailable.',
   },
   {

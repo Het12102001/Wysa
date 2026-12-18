@@ -25,6 +25,21 @@ server:
   forward-headers-strategy: none
 
 app:
+  chat:
+    api-key: ${GROQ_API_KEY:}
+    base-url: ${GROQ_BASE_URL:https://api.groq.com/openai/v1}
+    model: ${GROQ_MODEL:openai/gpt-oss-120b}
+    connect-timeout-seconds: ${GROQ_CONNECT_TIMEOUT_SECONDS:5}
+    read-timeout-seconds: ${GROQ_READ_TIMEOUT_SECONDS:30}
+    max-completion-tokens: ${GROQ_MAX_COMPLETION_TOKENS:1024}
+    temperature: ${GROQ_TEMPERATURE:0.5}
+    context-max-messages: ${CHAT_CONTEXT_MAX_MESSAGES:20}
+    context-max-characters: ${CHAT_CONTEXT_MAX_CHARACTERS:16000}
+    model-context-tokens: ${CHAT_MODEL_CONTEXT_TOKENS:131072}
+    per-minute: ${CHAT_PER_MINUTE:5}
+    per-day: ${CHAT_PER_DAY:30}
+    max-concurrent: ${CHAT_MAX_CONCURRENT:4}
+    rate-capacity: ${CHAT_RATE_CAPACITY:10000}
   auth:
     jwt-secret: ${JWT_SECRET:}
     issuer: ${JWT_ISSUER:mindreflect-ai}

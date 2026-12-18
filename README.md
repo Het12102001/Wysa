@@ -1,11 +1,11 @@
 # MindReflect AI
 
-MindReflect AI is a web application for everyday reflection and emotional awareness. The project includes a Spring Boot and React foundation, the approved 11-table PostgreSQL schema, registration, login, onboarding, and privacy settings. Chat, mood tracking, and reports are planned for later review checkpoints.
+MindReflect AI is a web application for everyday reflection and emotional awareness. It includes registration, login, onboarding, privacy settings, private wellness chat, and manual mood tracking, backed by the approved 11-table PostgreSQL schema. Reports are planned for a later review checkpoint.
 
 ## Stack and layout
 
 - Java 21, Maven Wrapper, Spring Boot 4.0.x, Spring Data JPA, Hibernate, Flyway, Actuator and Testcontainers.
-- React with JavaScript and JSX, Vite, Tailwind CSS, React Router, Axios, Lucide and Vitest.
+- React with JavaScript and JSX, Vite, Tailwind CSS, React Router, Axios, Lucide, Recharts and Vitest.
 - Docker PostgreSQL 17 for development, containerized PostgreSQL for integration testing, and managed Supabase PostgreSQL for production.
 - Spring Security Resource Server verifies JWT access tokens. Spring Boot owns database access and rotates opaque refresh cookies.
 
@@ -85,6 +85,10 @@ Docker Compose reads root `.env` for PostgreSQL configuration. The Spring proces
 | `AUTH_RATE_LOGIN_SOURCE`, `AUTH_RATE_LOGIN_ACCOUNT` | Login limits of 40 attempts per network peer and 10 per normalized account per window. |
 | `AUTH_RATE_REGISTER_SOURCE`, `AUTH_RATE_REGISTER_ACCOUNT` | Registration limits of 15 attempts per network peer and 6 per normalized account per window. |
 | `AUTH_RATE_DELETE_SOURCE`, `AUTH_RATE_DELETE_ACCOUNT` | Deletion re-verification limits of 20 attempts per network peer and 5 per account per window. |
+| `GROQ_API_KEY`, `GROQ_BASE_URL`, `GROQ_MODEL` | Backend-only provider key, endpoint and model. The defaults are Groq HTTPS and `openai/gpt-oss-120b`. |
+| `GROQ_CONNECT_TIMEOUT_SECONDS`, `GROQ_READ_TIMEOUT_SECONDS`, `GROQ_MAX_COMPLETION_TOKENS`, `GROQ_TEMPERATURE` | Defaults of 5 seconds, 30 seconds, 1024 tokens and 0.5. |
+| `CHAT_CONTEXT_MAX_MESSAGES`, `CHAT_CONTEXT_MAX_CHARACTERS`, `CHAT_MODEL_CONTEXT_TOKENS` | Defaults of 20 historical messages, 16000 characters and a 131072-token model window. |
+| `CHAT_PER_MINUTE`, `CHAT_PER_DAY`, `CHAT_MAX_CONCURRENT`, `CHAT_RATE_CAPACITY` | Defaults of 5, 30, 4 and 10000 local counters. |
 
 See the [Supabase deployment plan](docs/deployment.md) for production environment variables, verified TLS, session pooler connectivity and database grants. Keep real environment files and database credentials out of Git and the browser.
 
@@ -131,4 +135,6 @@ Load `.env` as shown in the standard setup, then set `$env:DB_PORT = "15433"` in
 
 ## Milestone status
 
-Milestone 5 adds privacy acknowledgement, separate optional consent controls, saved preferences, and password-confirmed account deletion. The notice is a prototype that requires review before public onboarding. [Privacy and consent](docs/privacy-and-consent.md) · [API contracts](docs/api-contracts.md)
+Milestone 6 adds authenticated conversation management and wellness chat with limited conversation history. To use live chat locally, set the Groq key in the root `.env`, load it using the backend startup instructions, grant AI processing in Settings, and select **Start a conversation**. The application can start without the key. Ordinary generation then reports temporary unavailability, while account and conversation management remain available. Automated tests override the provider with a loopback mock and need no real key. [Chatbot architecture](docs/chatbot-architecture.md) · [AI safety](docs/ai-safety.md) · [Privacy and consent](docs/privacy-and-consent.md)
+
+Milestone 7 adds a daily check-in directly on the dashboard. Open **Mood** for seven- and 30-day trends, a monthly calendar, and recent history. The saved account timezone determines the date of each new check-in. The feature works with current privacy acknowledgement alone. [Mood tracking](docs/mood-tracking.md)

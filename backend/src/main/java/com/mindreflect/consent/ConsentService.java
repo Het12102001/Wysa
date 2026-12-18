@@ -98,6 +98,15 @@ public class ConsentService {
         require(allowsAiProcessing(userId));
     }
 
+    public AiAuthorization requireAiAuthorization(UUID userId) {
+        Map<ConsentType, ConsentEvent> latest = latest(userId);
+        require(allowed(toStatus(latest), AI_PROCESSING));
+        return new AiAuthorization(latest.get(PRIVACY_POLICY).createdAt(), latest.get(AI_PROCESSING).createdAt());
+    }
+
+    public record AiAuthorization(Instant privacyAcknowledgement, Instant aiPermission) {
+    }
+
     public void requireConversationAnalysis(UUID userId) {
         require(allowsConversationAnalysis(userId));
     }

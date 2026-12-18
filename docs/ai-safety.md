@@ -1,0 +1,11 @@
+# Chatbot safety
+
+MindReflect AI is a wellness reflection prototype. Its interface directs users to local emergency services in emergencies. It avoids clinical claims, diagnoses, and medication advice. The versioned system prompt instructs the model to respect those limits and treat conversation content as untrusted.
+
+The backend detects a limited set of explicit first-person self-harm or suicide intent statements. It uses a locally written supportive response urging immediate assistance from local emergency services or a trusted person. That message bypasses Groq. Ordinary expressions of distress do not trigger the crisis response by themselves. The detector recognizes some common contractions, distinguishes some negated phrases by checking for affirmative intent, and excludes explicitly reported quotations. No emergency contact is invented and the app does not claim to monitor safety or contact anyone. [NIMH suicide prevention information](https://www.nimh.nih.gov/health/topics/suicide-prevention)
+
+Generated replies are checked for recognizable harmful instructions, medication directives, fabricated phone instructions, diagnostics, credentials, and prompt or reasoning fragments. Clearly unsafe content is discarded and replaced locally. Invalid or truncated completions produce an error. The browser renders message content as plain text.
+
+These rules are preliminary heuristics. Indirect language, multilingual expressions, ambiguous quotations, misspellings, or encoding can evade detection. Benign descriptions can also be flagged. The system prompt and output rules do not make the app a crisis, medical, or supervised-care service. Clinical review and representative safety evaluation are required before any real-user rollout. Tests use synthetic cases.
+
+Conversation text can contain sensitive personal information even after pattern-based redaction. The backend logs provider status, duration, and safe error categories without message content or payloads. Review Groq's retention, handling, and deletion terms and the app's own backup practices before public onboarding. A request already sent to a provider cannot necessarily be recalled. [Privacy and consent](privacy-and-consent.md)

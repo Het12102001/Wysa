@@ -3,6 +3,7 @@ import { LogOut } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import { Brand } from '../auth/AuthLayout.jsx'
+import DashboardMood from '../mood/DashboardMood.jsx'
 import { getConsent } from '../privacy/privacyApi.js'
 
 export default function Dashboard() {
@@ -65,14 +66,20 @@ export default function Dashboard() {
         {policy === 'accepted' && (
           <>
             <h1 className="break-words font-serif text-4xl tracking-tight">Welcome, {profile?.name ?? user.name}</h1>
-            <p className="mt-4 leading-relaxed text-[#48584e]">Chat, mood tracking, and reports will be available in future milestones.</p>
+            <p className="mt-4 leading-relaxed text-[#48584e]">Start a reflection or return to a conversation.</p>
+            <Link to="/chat" className="workspace-action mt-4">Start a conversation</Link>
+            <DashboardMood />
           </>
         )}
         {notice && <p role="alert" className="registration-notice mt-5">{notice}</p>}
-        <Link to="/settings" className="registration-home mr-5">Settings</Link>
-        <button type="button" className="registration-home" onClick={signOut} disabled={pending}>
-          <LogOut size={17} aria-hidden="true" /> {pending ? 'Signing out…' : 'Sign out'}
-        </button>
+        <nav aria-label="Workspace" className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
+          <Link to="/mood" className="registration-home">Mood</Link>
+          <Link to="/chat" className="registration-home">Chat</Link>
+          <Link to="/settings" className="registration-home">Settings</Link>
+          <button type="button" className="registration-home" onClick={signOut} disabled={pending}>
+            <LogOut size={17} aria-hidden="true" /> {pending ? 'Signing out…' : 'Sign out'}
+          </button>
+        </nav>
       </main>
     </div>
   )

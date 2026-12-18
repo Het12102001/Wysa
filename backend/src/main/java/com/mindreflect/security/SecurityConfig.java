@@ -47,6 +47,13 @@ class SecurityConfig {
 
     private static final String HEALTH_PATH = "/actuator/health";
     private static final String[] SESSION_PATHS = {LOGIN, REFRESH, LOGOUT};
+    private static final String CONVERSATIONS = "/api/v1/conversations";
+    private static final String CONVERSATION_DETAIL = CONVERSATIONS + "/{conversationId}";
+    private static final String MESSAGE_PATH = CONVERSATION_DETAIL + "/messages";
+    private static final String MOODS = "/api/v1/moods";
+    private static final String TODAY_MOOD = MOODS + "/today";
+    private static final String MOOD_SUMMARY = MOODS + "/summary";
+    private static final String MOOD_ENTRY = MOODS + "/{id}";
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -67,7 +74,19 @@ class SecurityConfig {
                 patterns.matcher(HttpMethod.GET, PREFERENCES),
                 patterns.matcher(HttpMethod.PUT, PREFERENCES),
                 patterns.matcher(HttpMethod.GET, CONSENTS),
-                patterns.matcher(HttpMethod.POST, CONSENTS));
+                patterns.matcher(HttpMethod.POST, CONSENTS),
+                patterns.matcher(HttpMethod.GET, CONVERSATIONS),
+                patterns.matcher(HttpMethod.POST, CONVERSATIONS),
+                patterns.matcher(HttpMethod.GET, CONVERSATION_DETAIL),
+                patterns.matcher(HttpMethod.PATCH, CONVERSATION_DETAIL),
+                patterns.matcher(HttpMethod.DELETE, CONVERSATION_DETAIL),
+                patterns.matcher(HttpMethod.GET, MESSAGE_PATH),
+                patterns.matcher(HttpMethod.POST, MESSAGE_PATH),
+                patterns.matcher(HttpMethod.GET, MOODS),
+                patterns.matcher(HttpMethod.GET, TODAY_MOOD),
+                patterns.matcher(HttpMethod.PUT, TODAY_MOOD),
+                patterns.matcher(HttpMethod.GET, MOOD_SUMMARY),
+                patterns.matcher(HttpMethod.DELETE, MOOD_ENTRY));
 
         return http
                 .cors(cors -> cors.configurationSource(corsSource(origins)))
@@ -123,6 +142,13 @@ class SecurityConfig {
         source.registerCorsConfiguration(PREFERENCES, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PUT));
         source.registerCorsConfiguration(CONSENTS, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
         source.registerCorsConfiguration(REGISTER_PATH, corsPolicy(origins, false, HttpMethod.POST));
+        source.registerCorsConfiguration(CONVERSATIONS, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
+        source.registerCorsConfiguration(CONVERSATION_DETAIL, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PATCH, HttpMethod.DELETE));
+        source.registerCorsConfiguration(MESSAGE_PATH, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
+        source.registerCorsConfiguration(MOODS, corsPolicy(origins, false, HttpMethod.GET));
+        source.registerCorsConfiguration(TODAY_MOOD, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PUT));
+        source.registerCorsConfiguration(MOOD_SUMMARY, corsPolicy(origins, false, HttpMethod.GET));
+        source.registerCorsConfiguration(MOOD_ENTRY, corsPolicy(origins, false, HttpMethod.DELETE));
         for (String path : SESSION_PATHS) {
             source.registerCorsConfiguration(path, corsPolicy(origins, true, HttpMethod.POST));
         }
@@ -133,7 +159,8 @@ class SecurityConfig {
         var configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(Arrays.stream(methods).map(HttpMethod::name).toList());
-        configuration.setAllowedHeaders(List.of(HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, HttpHeaders.AUTHORIZATION, CSRF_HEADER));
+        configuration.setAllowedHeaders(List.of(HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, HttpHeaders.AUTHORIZATION,
+                CSRF_HEADER, "Idempotency-Key"));
         configuration.setAllowCredentials(credentials);
         configuration.setExposedHeaders(List.of(HttpHeaders.RETRY_AFTER));
         return configuration;

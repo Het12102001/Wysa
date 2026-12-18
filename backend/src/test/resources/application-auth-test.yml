@@ -1,4 +1,6 @@
 app:
+  chat:
+    api-key: ""
   auth:
     jwt-secret: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     rate:

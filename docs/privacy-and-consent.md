@@ -9,9 +9,12 @@
 | Name, email, password hash, session records | Create and protect the account. |
 | Timezone and report and notification preferences | Respect local time, report frequency, and notification choices as those features become available. |
 | Versioned consent events | Record acknowledgement and optional processing choices. |
-| Conversations and self-reported moods when those features are available | Give users a record of their reflections and, when separately authorized, help generate insights and reports. |
+| Conversations | Give users a record of their reflections and, when separately authorized in later features, help generate insights and reports. |
+| Self-reported mood scores, local dates, and optional notes | Show users their own check-in history and deterministic mood statistics. |
 
-Future AI features may send relevant content to an external AI provider when the necessary permissions are current. Conversation analysis and AI-generated reports have their own controls. Provider choice, contractual use, retention, and deletion terms remain open production requirements. No data is sent to an AI provider by the preferences, consent, or deletion flows.
+Chat sends the current user message and a bounded selection of earlier messages from that same conversation to Groq only with current privacy acknowledgement and AI processing consent. The backend redacts recognizable credentials and email addresses before dispatch. Avoid entering identifying or confidential details. Conversation analysis and AI-generated reports have their own controls and are planned for later milestones. Groq contractual use, retention, and deletion terms remain open production requirements. The preferences, consent, and deletion flows do not send data to Groq. [AI safety](ai-safety.md)
+
+Daily check-ins use self-reported data and stay within Spring Boot and PostgreSQL. Mood notes appear only in the owner's check-in and history responses. Analytics use dates and scores. Owners can read and delete existing entries after withdrawing optional AI consent. [Mood tracking](mood-tracking.md)
 
 ## Versioning and processing checks
 
@@ -19,11 +22,12 @@ The current version is set by `ConsentService.POLICY_VERSION`. Update the fronte
 
 The service serializes preference changes, consent events, and account deletion using the same PostgreSQL user-row lock. Events are append-only. The latest event is selected per type by timestamp descending and UUID ascending. While holding the lock, each new event gets a timestamp at least one microsecond later than the previous newest event for that user. Identical consecutive type, version, and decision submissions keep the existing event.
 
-Future features must use these checks:
+These authorization checks apply to feature entry points.
 
 | Feature | Required current acknowledgement and permissions |
 | --- | --- |
 | External AI chat | Privacy acknowledgement and AI processing |
+| Save or update manual mood | Privacy acknowledgement |
 | Conversation insight extraction | Privacy acknowledgement, AI processing, and conversation analysis |
 | AI-generated reports | Privacy acknowledgement, AI processing, conversation analysis, and report generation |
 | Scheduled reports | All AI-generated report requirements and the corresponding weekly or monthly preference |

@@ -12,7 +12,7 @@ The production profile uses the same direct or Supabase session pooler endpoint 
 
 ## Implemented boundary
 
-The public HTTP surface includes health, registration, login, refresh, and logout. Current-user, preferences, consent, and account deletion endpoints require a bearer JWT. Spring Security denies other endpoints by default. [API contracts](api-contracts.md)
+The public HTTP surface includes health, registration, login, refresh, and logout. Current-user, preferences, consent, account deletion, conversation, and mood endpoints require a bearer JWT. Spring Security denies other endpoints by default. [API contracts](api-contracts.md)
 
 Flyway V1 implements the approved 11-table schema, including ownership-safe foreign keys for report attachments, chat insight sources, and refresh token replacements. PostgreSQL enforces uniqueness and maintains update timestamps. Feature-specific JPA mappings follow their respective milestones. [Database schema](database-schema.md)
 
@@ -32,7 +32,15 @@ The fixed-window login and registration limiter uses the socket peer address and
 
 ## Planned boundaries
 
-Conversations, mood tracking and reports will live within the monolith. Define each module's contract and persistence mapping from its approved milestone before implementation. [Database schema](database-schema.md)
+Future insight extraction and reports will live within the monolith. [Database schema](database-schema.md)
+
+## Chat and conversations
+
+The `conversations` package owns conversation metadata and ownership checks. The `chat` package owns message history, the versioned wellness prompt, provider dispatch, and atomic turn persistence. It verifies current consent before the network call and again under the existing user lock before saving. Durable message IDs provide completed-send replay using the existing schema. [Chatbot architecture](chatbot-architecture.md) · [AI safety](ai-safety.md)
+
+## Daily mood tracking
+
+The `moods` package owns the Hibernate mood entry mapping, authenticated daily saves, deletion, paginated history, and deterministic aggregate calculations. Mood writes serialize against timezone changes, privacy changes, and account deletion using the existing user-row lock. The reusable summary service reads dates and scores only. The React dashboard and mood workspace share the daily check-in component. [Mood tracking](mood-tracking.md)
 
 ## Preferences and privacy
 

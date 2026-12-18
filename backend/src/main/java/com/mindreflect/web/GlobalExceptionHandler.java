@@ -83,7 +83,10 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ApiRequestException.class)
     ResponseEntity<ApiError> requestRejected(ApiRequestException exception) {
-        return ResponseEntity.status(exception.error().status()).cacheControl(CacheControl.noStore())
-                .body(exception.error());
+        var response = ResponseEntity.status(exception.error().status()).cacheControl(CacheControl.noStore());
+        if (exception.retryAfterSeconds() > 0) {
+            response.header(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()));
+        }
+        return response.body(exception.error());
     }
 }

@@ -13,8 +13,13 @@
 | Implemented | `GET /api/v1/users/me/consents` | Returns current-policy consent status. |
 | Implemented | `POST /api/v1/users/me/consents` | Records a consent decision and returns updated status. |
 | Implemented | `DELETE /api/v1/users/me` | Verifies the current password and confirmation, deletes the account, and clears the refresh cookie. |
-| Planned | Conversations | Chat and conversation operations. |
-| Planned | Mood tracking | Mood entry operations. |
+| Implemented | `POST /api/v1/conversations` | Create a conversation. |
+| Implemented | `GET /api/v1/conversations` | List the authenticated user's conversations. |
+| Implemented | `GET, PATCH, DELETE /api/v1/conversations/{conversationId}` | Read, rename, archive, restore, or delete. |
+| Implemented | `GET, POST /api/v1/conversations/{conversationId}/messages` | Read older messages or send a new message. |
+| Implemented | `GET, PUT /api/v1/moods/today` | Read or replace today's mood check-in in the saved timezone. |
+| Implemented | `GET /api/v1/moods`, `GET /api/v1/moods/summary` | Read owned history or aggregated statistics for a date range. |
+| Implemented | `DELETE /api/v1/moods/{id}` | Remove one owned check-in. |
 | Planned | Reports | Reporting operations. |
 
 The milestone that implements each boundary will confirm the business routes, payloads and authorization rules. A request that fails before reaching a healthy application is surfaced as unavailable in the landing page.
@@ -166,3 +171,62 @@ Current-version grants are reflected in both fields. Missing, withdrawn, and out
 ```
 
 HTTP 204 clears the refresh cookie. An incorrect confirmation returns 400, an incorrect password returns 403 with `INCORRECT_PASSWORD`, an exceeded attempt limit returns 429 with `Retry-After`, and invalid authentication returns 401. A failed database deletion rolls back and returns a generic 500.
+
+## Conversations and messages
+
+All requests require a bearer JWT. Conversation lookups use the authenticated account and return HTTP 404 for missing or foreign conversations, including for administrators.
+
+- `POST /api/v1/conversations` accepts `{}` or `{"title":"Evening reflection"}` and returns HTTP 201 with `id`, `title`, `status`, `createdAt`, and `updatedAt`.
+- `GET /api/v1/conversations?page=0&size=20&status=ACTIVE` returns `items`, `page`, `size`, `totalElements`, and `hasNext`. The maximum size is 50. The optional status filter accepts `ACTIVE` and `ARCHIVED`.
+- `GET /api/v1/conversations/{conversationId}` returns conversation metadata. `PATCH` accepts either title or status, for example `{"status":"ARCHIVED"}`. Use `ACTIVE` to restore it. `DELETE` returns 204 and removes its messages and associated chat insights.
+- `GET /api/v1/conversations/{conversationId}/messages?size=30` returns `items` in chronological order and a nullable `nextCursor`. Pass it as `cursor` to load older messages. The maximum size is 100. Archived conversations remain readable.
+
+Send `POST /api/v1/conversations/{conversationId}/messages` with a client-generated UUID in `Idempotency-Key`.
+
+```json
+{"content":"I want to reflect on my day."}
+```
+
+HTTP 201 returns the conversation ID and the two stored messages. The following IDs and reflection are synthetic.
+
+```json
+{
+  "conversationId": "c60270c0-174a-4d5c-b870-fd46aadc48e1",
+  "userMessage": {"id":"da4d322a-fadc-8dab-8318-388ec9cff099","sender":"USER","content":"I want to reflect on my day.","createdAt":"2026-12-18T10:00:00Z"},
+  "assistantMessage": {"id":"da4d322a-fadc-8dab-8318-388ec9cff098","sender":"ASSISTANT","content":"What part of your day would you like to start with?","createdAt":"2026-12-18T10:00:00.000001Z"}
+}
+```
+
+Messages must contain 1 to 4,000 characters. Current privacy acknowledgement and AI processing consent are needed to send. A retry uses the original key and text. The same completed key returns the saved pair without contacting the provider again.
+
+| Status | Code or meaning |
+| --- | --- |
+| 400 | Invalid request, message, idempotency key, or pagination. |
+| 401 | Authentication required. |
+| 403 | `CONSENT_REQUIRED`. |
+| 404 | `CONVERSATION_NOT_FOUND`. |
+| 409 | Archived conversation, in-progress send, changed conversation, or conflicting reuse of a key. |
+| 429 | Chat quota or provider throttling, with `Retry-After`. |
+| 502 | `INVALID_AI_RESPONSE`. |
+| 503 | `AI_SERVICE_UNAVAILABLE`. |
+| 504 | `AI_SERVICE_TIMEOUT`. |
+
+[Chatbot architecture and retry semantics](chatbot-architecture.md)
+
+## Mood check-ins
+
+These endpoints require a bearer JWT. The backend derives ownership and today's local date. `GET /api/v1/moods/today` returns HTTP 200 with `entryDate`, `timezone`, and `entry`. The entry is null before the first check-in.
+
+Send `PUT /api/v1/moods/today` with current privacy acknowledgement.
+
+```json
+{"moodScore":4,"note":"I took a quiet break."}
+```
+
+Responses use HTTP 201 for creation and 200 for replacement. Both return the same shape as today's GET. The entry includes `id`, `moodScore`, `moodLabel`, `note`, `entryDate`, `createdAt`, and `updatedAt`. Omitted, null, and blank notes clear a previously saved note. The server accepts integer scores 1–5 and notes up to 1,000 Unicode code points.
+
+- `GET /api/v1/moods?from=2026-12-01&to=2026-12-31&page=0&size=30` returns `items`, `page`, `size`, `totalElements`, and `hasNext`. Page size defaults to 30 with a maximum of 100.
+- `GET /api/v1/moods/summary?from=2026-12-12&to=2026-12-18` returns the requested period, timezone, total and eligible days, recorded and missing days, average and extrema, all five distribution counts, and the chronological trend. Empty aggregates and absent daily scores are null.
+- `DELETE /api/v1/moods/{id}` returns HTTP 204 for an owned entry and 404 for an unknown or foreign UUID. Summary queries reflect deletions immediately.
+
+Date ranges are inclusive ISO calendar dates and span at most 366 days. History defaults to the latest 30 local dates and summary defaults to seven. Omitted end means today. Omitted start counts back from the end using the endpoint default. An entirely future summary returns 400. Missing or outdated privacy acknowledgement returns 403 with `PRIVACY_ACKNOWLEDGEMENT_REQUIRED` for writes. Mutation throttling returns HTTP 429 with `Retry-After`. [Mood tracking data and calculations](mood-tracking.md)
