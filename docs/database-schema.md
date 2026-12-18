@@ -18,7 +18,7 @@ Every table has an `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`. All columns 
 | is_active | BOOLEAN | Default `TRUE` |
 | created_at, updated_at | TIMESTAMPTZ | Common timestamp rules |
 
-Unique index on `LOWER(email)`. Registration will normalize emails before writing them and store only password hashes.
+Unique index on `LOWER(email)`. Registration normalizes emails before writing them and stores only BCrypt password hashes.
 
 ### user_preferences
 
@@ -191,7 +191,7 @@ erDiagram
     users ||--o{ consent_events : records
 ```
 
-Preferences allow at most one record per user. The user-preferences write path will create the record as part of its feature workflow. A general notification may have no report. The composite foreign keys keep insight sources in their own conversation, report notifications and feedback with their own user, and refresh-token replacements in their own user and family. Application routes will still enforce ownership against the authenticated user for reads and writes.
+Preferences allow at most one record per user. Registration creates the record with the database defaults in the same transaction as the account. A general notification may have no report. The composite foreign keys keep insight sources in their own conversation, report notifications and feedback with their own user, and refresh-token replacements in their own user and family. Application routes will still enforce ownership against the authenticated user for reads and writes.
 
 Deleting a user cascades to preferences, refresh tokens, conversations, mood entries, reports, notifications, feedback and consent history. Deleting a conversation cascades to its messages and insights. Deleting a source message removes its insight. Deleting a report removes its attached notifications and feedback. Deleting a replacement token clears only the predecessor's replacement reference.
 

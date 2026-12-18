@@ -1,0 +1,213 @@
+.registration-shell {
+  min-height: 100svh;
+}
+
+.registration-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.registration-layout {
+  display: grid;
+  margin: clamp(1.75rem, 4.5vw, 3.75rem) auto;
+  max-width: 67rem;
+  overflow: hidden;
+  border: 1px solid #dedfd2;
+  border-radius: 1.5rem;
+  background: #fbfaf5;
+  box-shadow: 0 18px 60px #3042370d;
+}
+
+.registration-photo {
+  display: none;
+}
+
+.registration-panel {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  padding: clamp(1.25rem, 5vw, 3.25rem);
+}
+
+.registration-panel h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2rem, 4vw, 3.4rem);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.055em;
+}
+
+.registration-intro,
+.registration-confirmation p {
+  margin-top: 0.7rem;
+  color: #48584e;
+  line-height: 1.55;
+}
+
+.registration-panel form {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 1.75rem;
+}
+
+.registration-field {
+  display: grid;
+  gap: 0.38rem;
+}
+
+.registration-field label {
+  color: #263a30;
+  font-size: 0.89rem;
+  font-weight: 650;
+}
+
+.registration-field input {
+  width: 100%;
+  min-height: 2.85rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid #c7cec2;
+  border-radius: 0.65rem;
+  color: #23362d;
+  background: #fffefb;
+}
+
+.registration-field input[aria-invalid="true"] {
+  border-color: #a54d36;
+}
+
+.registration-password-field {
+  position: relative;
+}
+
+.registration-password-field input {
+  padding-inline-end: 3rem;
+}
+
+.registration-visibility {
+  position: absolute;
+  top: 50%;
+  right: 0.15rem;
+  width: 2.6rem;
+  height: 2.6rem;
+  display: grid;
+  place-items: center;
+  transform: translateY(-50%);
+  border-radius: 0.55rem;
+  color: #456152;
+  cursor: pointer;
+}
+
+.registration-visibility:hover {
+  background: #edf0e6;
+}
+
+.registration-requirements {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3rem 0.55rem;
+  margin-top: -0.4rem;
+  color: #536359;
+  font-size: 0.77rem;
+}
+
+.registration-requirements li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.32rem;
+}
+
+.registration-requirements svg {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.registration-requirements .requirement-met {
+  color: #2d6445;
+}
+
+.registration-field-error,
+.registration-notice {
+  color: #8b3826;
+  font-size: 0.85rem;
+}
+
+.registration-notice {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #e4c6b9;
+  border-radius: 0.65rem;
+  background: #faf0e9;
+}
+
+.registration-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: 3rem;
+  margin-top: 0.25rem;
+  padding: 0.65rem 1rem;
+  border-radius: 0.65rem;
+  color: #fffef6;
+  background: #30543f;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.registration-submit:hover:not(:disabled) {
+  background: #244333;
+}
+
+.registration-submit:disabled {
+  cursor: wait;
+  background: #516c5d;
+}
+
+.registration-shell :focus-visible {
+  outline: 2px solid #345d45;
+  outline-offset: 2px;
+}
+
+.registration-confirmation {
+  overflow-wrap: anywhere;
+}
+
+.registration-check {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 1.1rem;
+  place-items: center;
+  border-radius: 50%;
+  color: #2d6445;
+  background: #e1ebde;
+}
+
+.registration-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1.65rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (min-width: 56rem) {
+  .registration-layout {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+    min-height: 37rem;
+  }
+
+  .registration-photo {
+    display: block;
+    background: #738470 url("../../assets/registration-lake.jpg") center / cover;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .registration-submit,
+  .registration-visibility {
+    transition: background-color 150ms ease;
+  }
+}

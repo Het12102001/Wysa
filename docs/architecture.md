@@ -12,10 +12,12 @@ The production profile uses the same direct or Supabase session pooler endpoint 
 
 ## Implemented boundary
 
-The public HTTP surface is `GET /actuator/health`. It checks the Spring application and its database connectivity and returns only a status. The temporary landing page calls it using Axios and offers retry when the request fails or the application reports an unhealthy status. The health endpoint accepts cross-origin GET requests from configured frontend origins.
+The public HTTP surface includes `GET /actuator/health` and `POST /api/v1/auth/register`. Health checks the application and its database connectivity and returns only a status. React calls the registration API from `/register` through Axios. Spring Security permits only these methods and routes. Its CORS policy accepts explicit environment-specific frontend origins, with cookies and server sessions disabled. Reassess CSRF protection when refresh-token cookies are introduced. [Spring Security CORS](https://docs.spring.io/spring-security/reference/servlet/integrations/cors.html)
 
 Flyway V1 implements the approved 11-table schema, including ownership-safe foreign keys for report attachments, chat insight sources, and refresh token replacements. PostgreSQL enforces uniqueness and maintains update timestamps. Feature-specific JPA mappings follow their respective milestones. [Database schema](database-schema.md)
 
+The registration controller, service, and DTOs live in `com.mindreflect.auth.registration`. Shared Hibernate entities and Spring Data JPA repositories live in `com.mindreflect.users`. The service hashes the password, inserts the active user, and creates default preferences in one transaction. It maps the named PostgreSQL email uniqueness violation to the same conflict response as its preliminary duplicate check.
+
 ## Planned boundaries
 
-Authentication and account management, conversations, mood tracking and reports will live within the monolith. Registration is its own review checkpoint. Define each module's contract and persistence mapping from its approved milestone before implementation. See [API contracts](api-contracts.md) and the [database schema record](database-schema.md).
+Login and account sessions, conversations, mood tracking and reports will live within the monolith. Define each module's contract and persistence mapping from its approved milestone before implementation. See [API contracts](api-contracts.md) and the [database schema record](database-schema.md).

@@ -1,4 +1,5 @@
-import { Sprout } from 'lucide-react'
+import { ArrowRight, Sprout } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import BackendStatus from '../components/BackendStatus.jsx'
 import { useBackendHealth } from '../hooks/useBackendHealth.js'
 
@@ -19,6 +20,12 @@ export default function LandingPage() {
             MindReflect AI is a quiet space for everyday reflection and emotional awareness.
             Take a moment to notice how you feel.
           </p>
+          <Link
+            to="/register"
+            className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#30543f] px-4 font-semibold text-[#fffef6] hover:bg-[#244333] focus-visible:outline-2 focus-visible:outline-offset-4"
+          >
+            Create an account <ArrowRight size={18} aria-hidden="true" />
+          </Link>
           <BackendStatus status={status} onRetry={retry} />
         </div>
 

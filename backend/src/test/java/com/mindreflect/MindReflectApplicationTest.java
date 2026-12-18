@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         useMainMethod = SpringBootTest.UseMainMethod.ALWAYS,
-        properties = "management.endpoints.web.cors.allowed-origins=http://localhost:5173"
+        properties = "app.cors.allowed-origins=http://localhost:5173"
 )
 class MindReflectApplicationTest {
 

@@ -4,8 +4,6 @@ spring:
     username: ${DB_USER}
     password: ${DB_PASSWORD}
 
-management:
-  endpoints:
-    web:
-      cors:
-        allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}

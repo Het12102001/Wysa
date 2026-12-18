@@ -1,6 +1,6 @@
 # MindReflect AI
 
-MindReflect AI is a web application for everyday reflection and emotional awareness. The project includes a Spring Boot and React foundation, a live health indicator, and the approved 11-table PostgreSQL schema. Registration, login, chat, mood tracking and reports are planned for later review checkpoints.
+MindReflect AI is a web application for everyday reflection and emotional awareness. The project includes a Spring Boot and React foundation, the approved 11-table PostgreSQL schema, and user registration. Login, chat, mood tracking and reports are planned for later review checkpoints.
 
 ## Stack and layout
 
@@ -50,7 +50,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open the [local frontend](http://localhost:5173). It displays **Backend connected** after a healthy response. Vite uses port 5173 so it matches the default allowed origin.
+Open the [local frontend](http://localhost:5173). It displays **Backend connected** after a healthy response. Vite uses port 5173 so it matches the default allowed origin. Select **Create an account** or open [local registration](http://localhost:5173/register). Enter synthetic details and a password such as `Example@123`. A successful submission shows a confirmation. Submitting the same email again should display a conflict beside the email field.
 
 ## Environment variables
 
@@ -85,7 +85,7 @@ npm.cmd run build
 Pop-Location
 ```
 
-The backend tests use isolated PostgreSQL 17 containers and require a running Docker engine. They verify Flyway history, schema integrity, ownership checks, and cascading deletes. Frontend tests cover healthy, unavailable and retry states. CI runs these checks on GitHub Actions.
+The backend tests use isolated PostgreSQL 17 containers and require a running Docker engine. They verify the schema and exercise the real registration API, including concurrent duplicates and transactional rollback. Frontend tests cover health and registration form behavior. CI runs these checks on GitHub Actions.
 
 ## Troubleshooting
 
@@ -111,4 +111,4 @@ Load `.env` as shown in the standard setup, then set `$env:DB_PORT = "15433"` in
 
 ## Milestone status
 
-Milestone 2 adds the approved schema through Flyway V1. Registration is the next feature checkpoint. See [architecture](docs/architecture.md), [database schema](docs/database-schema.md) and [API contracts](docs/api-contracts.md).
+Milestone 3 adds registration on top of the approved Flyway V1 schema. Registration creates an account and default preferences and leaves the user on a confirmation screen. Login is the next feature checkpoint. See [architecture](docs/architecture.md), [database schema](docs/database-schema.md) and [API contracts](docs/api-contracts.md).

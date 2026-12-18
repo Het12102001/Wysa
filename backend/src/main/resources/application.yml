@@ -3,6 +3,9 @@ spring:
     name: mindreflect-backend
   profiles:
     default: dev
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
   jpa:
     open-in-view: false
     hibernate:
@@ -17,6 +20,11 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
 
+logging:
+  level:
+    # Constraint errors may contain values from the rejected row.
+    org.hibernate.orm.jdbc.error: "OFF"
+
 management:
   endpoints:
     access:
@@ -26,8 +34,6 @@ management:
         include: health
       discovery:
         enabled: false
-      cors:
-        allowed-methods: GET
   endpoint:
     health:
       access: read-only

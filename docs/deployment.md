@@ -8,6 +8,8 @@ Supabase manages production PostgreSQL. The backend runs with `SPRING_PROFILES_A
 4. Set the values below in the backend hosting platform's secret and environment configuration. The runtime and Flyway credentials must stay server-side. Set `VITE_API_BASE_URL` at frontend build time to the public HTTPS Spring origin. Configure `CORS_ALLOWED_ORIGINS` with the deployed HTTPS frontend origin. Bring up one backend instance first and verify Flyway completes before exposing the service.
 5. Check that the health endpoint returns `UP` from the deployment and is readable from the frontend origin. Confirm TLS for both database logins and verify the runtime role cannot change the schema or update Flyway history. Review the connection budget before scaling backend instances.
 
+For registration, the runtime role needs `SELECT` and `INSERT` on `mindreflect.users` and `mindreflect.user_preferences`. Database defaults are read back by Hibernate. The registration transaction has no write access requirement on consent or token tables.
+
 | Backend variable | Production value |
 | --- | --- |
 | `SPRING_PROFILES_ACTIVE` | `prod` |
