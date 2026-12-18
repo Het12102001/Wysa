@@ -30,7 +30,7 @@ public class SessionHttp {
                 .body(new ApiError(401, "INVALID_SESSION", "Sign in to continue."));
     }
 
-    ResponseEntity<Void> loggedOut() {
+    public ResponseEntity<Void> loggedOut() {
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).header(HttpHeaders.SET_COOKIE, cookie.clear())
                 .build();
     }

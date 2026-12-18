@@ -12,6 +12,8 @@ For registration, the runtime role needs `SELECT` and `INSERT` on `mindreflect.u
 
 Authentication also needs `SELECT`, `INSERT`, and `UPDATE` on `mindreflect.refresh_tokens`. PostgreSQL requires `UPDATE` privilege on at least one `users` column for the row lock. Grant column-level `UPDATE (updated_at)` on `mindreflect.users` to the runtime role for that purpose. [PostgreSQL SELECT privileges](https://www.postgresql.org/docs/17/sql-select.html)
 
+Preferences need `UPDATE` on `mindreflect.user_preferences`. Consent needs `SELECT` and `INSERT` on `mindreflect.consent_events` only. Withdrawal cleanup needs `SELECT` and `DELETE` on `mindreflect.chat_insights` and `mindreflect.reports`, plus `SELECT` on `mindreflect.conversations` for the ownership condition. Account deletion needs `DELETE` on `mindreflect.users`. The existing foreign keys cascade to consent history and other child records. Keep direct consent-event update and delete privileges withheld. Account deletion uses the same trusted exact origin and custom header checks as session requests.
+
 | Backend variable | Production value |
 | --- | --- |
 | `SPRING_PROFILES_ACTIVE` | `prod` |
@@ -32,5 +34,7 @@ Authentication also needs `SELECT`, `INSERT`, and `UPDATE` on `mindreflect.refre
 The host-only refresh cookie uses HttpOnly, the `/api/v1/auth` path, and a Max-Age tied to the original deadline. Prefer a same-origin reverse proxy or same-site custom domains. Separate sites such as Vercel and Render defaults generally require `SameSite=None; Secure`, and browser third-party cookie restrictions may still block restoration. Validate registration, login, reload, and logout in the actual deployed browser environment. [MDN Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie)
 
 Configure the `AUTH_RATE_*` variables for the deployment, taking shared proxy source addresses into account. The in-memory limiter applies per instance. Keep the signing key consistent across instances. Replacing it immediately invalidates existing access tokens.
+
+Before public onboarding, review the prototype notice, validate the live permission grants and deletion flow, and establish backup and external AI provider retention and deletion policies. [Privacy and consent design](privacy-and-consent.md)
 
 Flyway V1 and authentication are verified locally. Supabase provisioning, production migrations, and deployed browser verification are pending.

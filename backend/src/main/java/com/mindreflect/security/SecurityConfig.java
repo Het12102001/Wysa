@@ -33,6 +33,7 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -59,10 +60,18 @@ class SecurityConfig {
         List<String> origins = Arrays.stream(allowedOrigins.split(",")).map(String::strip)
                 .filter(origin -> !origin.isEmpty()).toList();
         origins.forEach(this::requireExplicitOrigin);
+        var patterns = PathPatternRequestMatcher.withDefaults();
+        var privateRoutes = new OrRequestMatcher(
+                patterns.matcher(HttpMethod.GET, CURRENT_USER),
+                patterns.matcher(HttpMethod.DELETE, CURRENT_USER),
+                patterns.matcher(HttpMethod.GET, PREFERENCES),
+                patterns.matcher(HttpMethod.PUT, PREFERENCES),
+                patterns.matcher(HttpMethod.GET, CONSENTS),
+                patterns.matcher(HttpMethod.POST, CONSENTS));
 
         return http
                 .cors(cors -> cors.configurationSource(corsSource(origins)))
-                // The filter protects every auth POST using exact Origin, a custom header, and JSON.
+                // Cookie-changing requests require exact Origin, a custom header, and JSON.
                 .csrf(AbstractHttpConfigurer::disable)
                 .addFilterBefore(authRequestGuard(origins, mapper), CsrfFilter.class)
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -82,7 +91,7 @@ class SecurityConfig {
                         })))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, failure) -> {
-                            if (PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, CURRENT_USER).matches(request)) {
+                            if (privateRoutes.matches(request)) {
                                 requireAuthentication(response, mapper);
                             } else {
                                 writeError(response, mapper, 403, "ACCESS_DENIED", "Access denied.");
@@ -93,7 +102,7 @@ class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.POST, REGISTER_PATH, LOGIN, REFRESH, LOGOUT).permitAll()
                         .requestMatchers(HttpMethod.GET, HEALTH_PATH).permitAll()
-                        .requestMatchers(HttpMethod.GET, CURRENT_USER).authenticated()
+                        .requestMatchers(privateRoutes).authenticated()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -109,19 +118,21 @@ class SecurityConfig {
 
     private UrlBasedCorsConfigurationSource corsSource(List<String> origins) {
         var source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration(HEALTH_PATH, corsPolicy(origins, HttpMethod.GET, false));
-        source.registerCorsConfiguration(CURRENT_USER, corsPolicy(origins, HttpMethod.GET, false));
-        source.registerCorsConfiguration(REGISTER_PATH, corsPolicy(origins, HttpMethod.POST, false));
+        source.registerCorsConfiguration(HEALTH_PATH, corsPolicy(origins, false, HttpMethod.GET));
+        source.registerCorsConfiguration(CURRENT_USER, corsPolicy(origins, true, HttpMethod.GET, HttpMethod.DELETE));
+        source.registerCorsConfiguration(PREFERENCES, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PUT));
+        source.registerCorsConfiguration(CONSENTS, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
+        source.registerCorsConfiguration(REGISTER_PATH, corsPolicy(origins, false, HttpMethod.POST));
         for (String path : SESSION_PATHS) {
-            source.registerCorsConfiguration(path, corsPolicy(origins, HttpMethod.POST, true));
+            source.registerCorsConfiguration(path, corsPolicy(origins, true, HttpMethod.POST));
         }
         return source;
     }
 
-    private CorsConfiguration corsPolicy(List<String> origins, HttpMethod method, boolean credentials) {
+    private CorsConfiguration corsPolicy(List<String> origins, boolean credentials, HttpMethod... methods) {
         var configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(origins);
-        configuration.setAllowedMethods(List.of(method.name()));
+        configuration.setAllowedMethods(Arrays.stream(methods).map(HttpMethod::name).toList());
         configuration.setAllowedHeaders(List.of(HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, HttpHeaders.AUTHORIZATION, CSRF_HEADER));
         configuration.setAllowCredentials(credentials);
         configuration.setExposedHeaders(List.of(HttpHeaders.RETRY_AFTER));
@@ -129,11 +140,14 @@ class SecurityConfig {
     }
 
     private OncePerRequestFilter authRequestGuard(List<String> origins, ObjectMapper mapper) {
-        var authPost = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/auth/**");
+        var patterns = PathPatternRequestMatcher.withDefaults();
+        var cookieMutation = new OrRequestMatcher(
+                patterns.matcher(HttpMethod.POST, "/api/v1/auth/**"),
+                patterns.matcher(HttpMethod.DELETE, CURRENT_USER));
         return new OncePerRequestFilter() {
             @Override
             protected boolean shouldNotFilter(HttpServletRequest request) {
-                return !authPost.matches(request);
+                return !cookieMutation.matches(request);
             }
 
             @Override

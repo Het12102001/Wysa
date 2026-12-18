@@ -18,5 +18,6 @@ export function AuthProvider({ children, session: suppliedSession }) {
 export function useAuth() {
   const session = useContext(AuthContext)
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot)
-  return { ...state, login: session.login, logout: session.logout, refresh: session.refresh, client: session.client }
+  return { ...state, login: session.login, logout: session.logout, deleteAccount: session.deleteAccount,
+    refresh: session.refresh, client: session.client }
 }

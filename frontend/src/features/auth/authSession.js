@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { apiOptions } from '../../services/api.js'
-import { authRequests } from './authApi.js'
+import { authRequests, csrfHeaders } from './authApi.js'
 
 const channelName = 'mindreflect-auth'
 
@@ -97,6 +97,33 @@ export function createAuthSession(requests = authRequests, client = axios.create
     })
   }
 
+  async function deleteAccount(credentials) {
+    const expected = generation
+    function send() {
+      return withSessionCookie(() => {
+        if (expected !== generation) throw new Error('The session has changed.')
+        return client.delete('/api/v1/users/me', {
+          data: credentials,
+          headers: csrfHeaders,
+          withCredentials: true,
+          skipAuthRefresh: true,
+        })
+      })
+    }
+
+    try {
+      await send()
+    } catch (error) {
+      if (error.response?.status !== 401 || expected !== generation || !await refresh()) throw error
+      await send()
+    }
+    if (expected === generation) {
+      generation += 1
+      clear()
+      channel?.postMessage('signed-out')
+    }
+  }
+
   function connectTabs() {
     if (!globalThis.BroadcastChannel) return () => {}
     const connection = new BroadcastChannel(channelName)
@@ -122,7 +149,7 @@ export function createAuthSession(requests = authRequests, client = axios.create
 
   client.interceptors.response.use((response) => response, async (error) => {
     const config = error.config
-    if (error.response?.status !== 401 || !config || config.signal?.aborted
+    if (error.response?.status !== 401 || !config || config.signal?.aborted || config.skipAuthRefresh
         || config.authGeneration !== generation || state.status === 'anonymous') {
       throw error
     }
@@ -149,6 +176,7 @@ export function createAuthSession(requests = authRequests, client = axios.create
     initialize,
     login,
     logout,
+    deleteAccount,
     refresh,
   }
 }

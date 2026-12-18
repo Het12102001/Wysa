@@ -1,6 +1,6 @@
 # MindReflect AI
 
-MindReflect AI is a web application for everyday reflection and emotional awareness. The project includes a Spring Boot and React foundation, the approved 11-table PostgreSQL schema, and registration with login and session management. Chat, mood tracking, and reports are planned for later review checkpoints.
+MindReflect AI is a web application for everyday reflection and emotional awareness. The project includes a Spring Boot and React foundation, the approved 11-table PostgreSQL schema, registration, login, onboarding, and privacy settings. Chat, mood tracking, and reports are planned for later review checkpoints.
 
 ## Stack and layout
 
@@ -60,7 +60,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open the [local frontend](http://localhost:5173) and choose **Create an account**. Use synthetic details and a password such as `Example@123`. From the confirmation, choose **Sign in**, then reload the dashboard to verify session restoration. After signing out, visiting `/dashboard` should send you back to sign-in.
+Open the [local frontend](http://localhost:5173) and choose **Create an account**. Use synthetic details and a password such as `Example@123`. Choose **Sign in** from the confirmation, complete onboarding, and use **Settings** to save your timezone, update consent, or delete the synthetic account. Reload to confirm choices persist. After deletion, visiting `/dashboard` should send you back to sign-in.
 
 Use `localhost` for both browser-facing URLs so they are same-site. The local database connection can continue using `127.0.0.1`.
 
@@ -84,6 +84,7 @@ Docker Compose reads root `.env` for PostgreSQL configuration. The Spring proces
 | `AUTH_RATE_WINDOW_SECONDS`, `AUTH_RATE_CAPACITY` | Default rate limit window and maximum key count are 300 seconds and 10000 keys. |
 | `AUTH_RATE_LOGIN_SOURCE`, `AUTH_RATE_LOGIN_ACCOUNT` | Login limits of 40 attempts per network peer and 10 per normalized account per window. |
 | `AUTH_RATE_REGISTER_SOURCE`, `AUTH_RATE_REGISTER_ACCOUNT` | Registration limits of 15 attempts per network peer and 6 per normalized account per window. |
+| `AUTH_RATE_DELETE_SOURCE`, `AUTH_RATE_DELETE_ACCOUNT` | Deletion re-verification limits of 20 attempts per network peer and 5 per account per window. |
 
 See the [Supabase deployment plan](docs/deployment.md) for production environment variables, verified TLS, session pooler connectivity and database grants. Keep real environment files and database credentials out of Git and the browser.
 
@@ -130,4 +131,4 @@ Load `.env` as shown in the standard setup, then set `$env:DB_PORT = "15433"` in
 
 ## Milestone status
 
-Milestone 4 adds login, session restoration, and the protected application shell on top of the approved Flyway V1 schema. [Architecture](docs/architecture.md) · [Database schema](docs/database-schema.md) · [API contracts](docs/api-contracts.md)
+Milestone 5 adds privacy acknowledgement, separate optional consent controls, saved preferences, and password-confirmed account deletion. The notice is a prototype that requires review before public onboarding. [Privacy and consent](docs/privacy-and-consent.md) · [API contracts](docs/api-contracts.md)

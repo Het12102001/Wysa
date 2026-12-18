@@ -27,7 +27,7 @@ public class UserPreferences {
     private UUID id;
 
     @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false, unique = true)
+    @JoinColumn(name = "user_id", nullable = false, unique = true, updatable = false)
     private User user;
 
     @Generated(event = INSERT)
@@ -59,5 +59,29 @@ public class UserPreferences {
 
     public UserPreferences(User user) {
         this.user = user;
+    }
+
+    public String getTimezone() {
+        return timezone;
+    }
+
+    public boolean isWeeklyReportEnabled() {
+        return weeklyReportEnabled;
+    }
+
+    public boolean isMonthlyReportEnabled() {
+        return monthlyReportEnabled;
+    }
+
+    public boolean isNotificationsEnabled() {
+        return notificationsEnabled;
+    }
+
+    public void update(String timezone, boolean weeklyReportEnabled, boolean monthlyReportEnabled,
+            boolean notificationsEnabled) {
+        this.timezone = timezone;
+        this.weeklyReportEnabled = weeklyReportEnabled;
+        this.monthlyReportEnabled = monthlyReportEnabled;
+        this.notificationsEnabled = notificationsEnabled;
     }
 }

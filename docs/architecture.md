@@ -12,7 +12,7 @@ The production profile uses the same direct or Supabase session pooler endpoint 
 
 ## Implemented boundary
 
-The public HTTP surface includes health, registration, login, refresh, and logout. Current-user access requires a bearer JWT. Spring Security denies other endpoints by default. [API contracts](api-contracts.md)
+The public HTTP surface includes health, registration, login, refresh, and logout. Current-user, preferences, consent, and account deletion endpoints require a bearer JWT. Spring Security denies other endpoints by default. [API contracts](api-contracts.md)
 
 Flyway V1 implements the approved 11-table schema, including ownership-safe foreign keys for report attachments, chat insight sources, and refresh token replacements. PostgreSQL enforces uniqueness and maintains update timestamps. Feature-specific JPA mappings follow their respective milestones. [Database schema](database-schema.md)
 
@@ -33,3 +33,9 @@ The fixed-window login and registration limiter uses the socket peer address and
 ## Planned boundaries
 
 Conversations, mood tracking and reports will live within the monolith. Define each module's contract and persistence mapping from its approved milestone before implementation. [Database schema](database-schema.md)
+
+## Preferences and privacy
+
+The `preferences`, `consent`, and `account` packages use the authenticated UUID and the existing PostgreSQL schema. Writes lock the user row before updating preferences, appending a consent event and removing derived data, or deleting the account. Account deletion requires password verification with a separate bounded limit, and it reuses the refresh cookie clearing response. [Spring Data JPA locking](https://docs.spring.io/spring-data/jpa/reference/jpa/locking.html)
+
+React checks server-side acknowledgement before opening the dashboard. Onboarding saves preferences and explicit optional choices before acknowledging the privacy notice. Settings stays accessible so users can review the notice, withdraw optional permissions, and delete their account. [Privacy and consent design](privacy-and-consent.md)

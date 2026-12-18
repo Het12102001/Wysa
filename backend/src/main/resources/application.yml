@@ -6,6 +6,9 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
   jpa:
     open-in-view: false
     hibernate:
@@ -37,6 +40,8 @@ app:
       login-account: ${AUTH_RATE_LOGIN_ACCOUNT:10}
       register-source: ${AUTH_RATE_REGISTER_SOURCE:15}
       register-account: ${AUTH_RATE_REGISTER_ACCOUNT:6}
+      delete-source: ${AUTH_RATE_DELETE_SOURCE:20}
+      delete-account: ${AUTH_RATE_DELETE_ACCOUNT:5}
 
 logging:
   level:

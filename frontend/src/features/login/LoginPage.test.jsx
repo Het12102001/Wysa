@@ -19,7 +19,14 @@ function open(path = '/login', overrides = {}) {
     ...overrides,
   }
   const client = axios.create({
-    adapter: async (config) => ({ config, data: profile, status: 200, headers: {} }),
+    adapter: async (config) => ({
+      config,
+      data: config.url.endsWith('/consents')
+        ? { consents: { PRIVACY_POLICY: { currentVersionAccepted: true } } }
+        : profile,
+      status: 200,
+      headers: {},
+    }),
   })
   const session = createAuthSession(requests, client)
   render(<MemoryRouter initialEntries={[path]}><AuthProvider session={session}><App /></AuthProvider></MemoryRouter>)

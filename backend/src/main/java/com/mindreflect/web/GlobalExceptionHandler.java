@@ -80,4 +80,10 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         LOG.error("Request failed ({})", exception.getClass().getSimpleName());
         return ResponseEntity.internalServerError().body(new ApiError(500, "SERVER_ERROR", SERVER_MESSAGE));
     }
+
+    @ExceptionHandler(ApiRequestException.class)
+    ResponseEntity<ApiError> requestRejected(ApiRequestException exception) {
+        return ResponseEntity.status(exception.error().status()).cacheControl(CacheControl.noStore())
+                .body(exception.error());
+    }
 }

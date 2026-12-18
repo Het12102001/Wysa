@@ -8,6 +8,11 @@
 | Implemented | `POST /api/v1/auth/refresh` | Rotates the refresh cookie and returns a new access token. |
 | Implemented | `POST /api/v1/auth/logout` | Revokes the current refresh family, clears the cookie, and returns HTTP 204. |
 | Implemented | `GET /api/v1/users/me` | Returns the active account represented by the bearer JWT. |
+| Implemented | `GET /api/v1/users/me/preferences` | Reads the authenticated account's preferences. |
+| Implemented | `PUT /api/v1/users/me/preferences` | Validates and replaces the four preference values. |
+| Implemented | `GET /api/v1/users/me/consents` | Returns current-policy consent status. |
+| Implemented | `POST /api/v1/users/me/consents` | Records a consent decision and returns updated status. |
+| Implemented | `DELETE /api/v1/users/me` | Verifies the current password and confirmation, deletes the account, and clears the refresh cookie. |
 | Planned | Conversations | Chat and conversation operations. |
 | Planned | Mood tracking | Mood entry operations. |
 | Planned | Reports | Reporting operations. |
@@ -113,3 +118,51 @@ Send `GET /api/v1/users/me` with `Authorization: Bearer <access-token>`. HTTP 20
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | Auth POSTs accept JSON. |
 | 429 | `RATE_LIMITED` | Login or registration exceeded its source or account limit. See `Retry-After`. |
 | 500 | `SERVER_ERROR` | Unexpected failure with a generic message. |
+
+## Preferences, consent, and account deletion
+
+All routes derive the account from `Authorization: Bearer <access-token>`. Request bodies for mutations use `Content-Type: application/json`. The account deletion request also requires a trusted `Origin`, `X-MindReflect-CSRF: 1`, and browser credentials for cookie clearing.
+
+### Preferences
+
+`GET /api/v1/users/me/preferences` returns HTTP 200. Send the same four fields to `PUT /api/v1/users/me/preferences` and receive HTTP 200 with the saved values.
+
+```json
+{"timezone":"Asia/Kolkata","weeklyReportEnabled":true,"monthlyReportEnabled":true,"notificationsEnabled":false}
+```
+
+Timezone uses the Java runtime's named IANA timezone IDs. A numeric offset, invalid identifier, or missing field returns 400. Preference flags are separate from consent. [Java timezone identifiers](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/ZoneId.html)
+
+### Consent
+
+`GET /api/v1/users/me/consents` returns the current policy version and status for all four types. For example, an account with only the privacy notice acknowledged returns:
+
+```json
+{
+  "policyVersion": "1.0",
+  "consents": {
+    "PRIVACY_POLICY": {"granted": true, "currentVersionAccepted": true},
+    "AI_PROCESSING": {"granted": false, "currentVersionAccepted": false},
+    "CONVERSATION_ANALYSIS": {"granted": false, "currentVersionAccepted": false},
+    "REPORT_GENERATION": {"granted": false, "currentVersionAccepted": false}
+  }
+}
+```
+
+To record a decision, `POST /api/v1/users/me/consents` returns the same response shape with HTTP 200.
+
+```json
+{"consentType":"AI_PROCESSING","granted":true,"policyVersion":"1.0"}
+```
+
+Current-version grants are reflected in both fields. Missing, withdrawn, and outdated grants have both fields false. To withdraw, send `granted: false`. An older valid policy version is accepted for withdrawal. Malformed fields or an outdated grant return 400. [Consent rules and cleanup](privacy-and-consent.md)
+
+### Account deletion
+
+`DELETE /api/v1/users/me` accepts the following request.
+
+```json
+{"password":"Example@123","confirmation":"DELETE"}
+```
+
+HTTP 204 clears the refresh cookie. An incorrect confirmation returns 400, an incorrect password returns 403 with `INCORRECT_PASSWORD`, an exceeded attempt limit returns 429 with `Retry-After`, and invalid authentication returns 401. A failed database deletion rolls back and returns a generic 500.

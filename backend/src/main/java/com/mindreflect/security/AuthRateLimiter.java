@@ -13,7 +13,8 @@ public class AuthRateLimiter {
 
     public enum Action {
         LOGIN,
-        REGISTER
+        REGISTER,
+        DELETE_ACCOUNT
     }
 
     private final Clock clock;
@@ -28,16 +29,19 @@ public class AuthRateLimiter {
             @Value("${app.auth.rate.login-source}") int loginSource,
             @Value("${app.auth.rate.login-account}") int loginAccount,
             @Value("${app.auth.rate.register-source}") int registerSource,
-            @Value("${app.auth.rate.register-account}") int registerAccount) {
+            @Value("${app.auth.rate.register-account}") int registerAccount,
+            @Value("${app.auth.rate.delete-source}") int deleteSource,
+            @Value("${app.auth.rate.delete-account}") int deleteAccount) {
         if (window <= 0 || capacity < 2 || loginSource <= 0 || loginAccount <= 0
-                || registerSource <= 0 || registerAccount <= 0) {
+                || registerSource <= 0 || registerAccount <= 0 || deleteSource <= 0 || deleteAccount <= 0) {
             throw new IllegalArgumentException("Authentication rate limits must be positive.");
         }
         this.clock = clock;
         this.window = window;
         this.capacity = capacity;
         this.limits = Map.of(Action.LOGIN, new Limits(loginSource, loginAccount),
-                Action.REGISTER, new Limits(registerSource, registerAccount));
+                Action.REGISTER, new Limits(registerSource, registerAccount),
+                Action.DELETE_ACCOUNT, new Limits(deleteSource, deleteAccount));
     }
 
     public synchronized void check(Action action, String source, String normalizedEmail) {

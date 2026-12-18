@@ -169,7 +169,7 @@ The composite FK references `reports(user_id, id)`. Index on `user_id`.
 | granted | BOOLEAN | Grant or withdrawal |
 | created_at | TIMESTAMPTZ | Common timestamp rules |
 
-Index on `(user_id, consent_type, created_at DESC, id)`. The runtime role may read and append these events when the consent feature is enabled. Keep its direct update and delete privileges withheld. Grant and withdrawal each create a new row. The future consent service must choose a deterministic order for ties, recheck consent before processing and publishing, and invalidate affected pending work and derived data where required.
+Index on `(user_id, consent_type, created_at DESC, id)`. The runtime role reads and appends these events. Keep its direct update and delete privileges withheld. The consent service orders events by timestamp descending and UUID ascending, serializes changes under the user row lock, and ignores identical consecutive decisions. [Consent and withdrawal rules](privacy-and-consent.md)
 
 ## Relationships and deletion
 
