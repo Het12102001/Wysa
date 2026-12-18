@@ -1,6 +1,6 @@
 # MindReflect AI
 
-MindReflect AI is a web application for everyday reflection and emotional awareness. Milestone 1 provides the Spring Boot and React foundation, a live health indicator, database configuration, and automated verification. Registration, login, chat, mood tracking and reports are planned for later review checkpoints.
+MindReflect AI is a web application for everyday reflection and emotional awareness. The project includes a Spring Boot and React foundation, a live health indicator, and the approved 11-table PostgreSQL schema. Registration, login, chat, mood tracking and reports are planned for later review checkpoints.
 
 ## Stack and layout
 
@@ -85,7 +85,7 @@ npm.cmd run build
 Pop-Location
 ```
 
-The backend tests start a separate PostgreSQL 17 container and require a running Docker engine. Frontend tests cover healthy, unavailable and retry states. CI runs these checks on GitHub Actions.
+The backend tests use isolated PostgreSQL 17 containers and require a running Docker engine. They verify Flyway history, schema integrity, ownership checks, and cascading deletes. Frontend tests cover healthy, unavailable and retry states. CI runs these checks on GitHub Actions.
 
 ## Troubleshooting
 
@@ -111,4 +111,4 @@ Load `.env` as shown in the standard setup, then set `$env:DB_PORT = "15433"` in
 
 ## Milestone status
 
-The foundation contains no business schema migrations. The next schema checkpoint requires the approved 11-table definition. See [architecture](docs/architecture.md), [database schema](docs/database-schema.md) and [API contracts](docs/api-contracts.md).
+Milestone 2 adds the approved schema through Flyway V1. Registration is the next feature checkpoint. See [architecture](docs/architecture.md), [database schema](docs/database-schema.md) and [API contracts](docs/api-contracts.md).

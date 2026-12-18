@@ -12,7 +12,9 @@ The production profile uses the same direct or Supabase session pooler endpoint 
 
 ## Implemented boundary
 
-The only public surface in Milestone 1 is `GET /actuator/health`. It checks the Spring application and its database connectivity and returns only a status. The temporary landing page calls it using Axios and offers retry when the request fails or the application reports an unhealthy status. The health endpoint accepts cross-origin GET requests from configured frontend origins.
+The public HTTP surface is `GET /actuator/health`. It checks the Spring application and its database connectivity and returns only a status. The temporary landing page calls it using Axios and offers retry when the request fails or the application reports an unhealthy status. The health endpoint accepts cross-origin GET requests from configured frontend origins.
+
+Flyway V1 implements the approved 11-table schema, including ownership-safe foreign keys for report attachments, chat insight sources, and refresh token replacements. PostgreSQL enforces uniqueness and maintains update timestamps. Feature-specific JPA mappings follow their respective milestones. [Database schema](database-schema.md)
 
 ## Planned boundaries
 

@@ -1,6 +1,6 @@
 # MindReflect AI
 
-Read the milestone brief and the relevant files in docs/ before editing. Preserve existing work and implement one reviewable checkpoint at a time. Stop after each requested checkpoint and report what changed, what was verified and what is blocked. Ask for the approved schema reference before implementing any business migrations.
+Read the milestone brief and the relevant files in docs/ before editing. Preserve existing work and implement one reviewable checkpoint at a time. Stop after each requested checkpoint and report what changed, what was verified and what is blocked. Use docs/database-schema.md and the versioned Flyway migrations as the approved schema reference.
 
 Use a modular Spring Boot monolith with Java 21, Spring Data JPA, Hibernate, Flyway, and PostgreSQL. Use React with JavaScript and JSX, Vite, Tailwind CSS, React Router, Axios and Lucide. Keep browser data access behind the Spring Boot REST API. Use custom Spring Security and JWT when implementing authentication.
 
