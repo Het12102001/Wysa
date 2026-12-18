@@ -8,16 +8,28 @@ MindReflect AI uses a modular monolith. React sends HTTP requests to one Spring 
 | Integration tests | An isolated PostgreSQL 17 Testcontainers instance with an ephemeral host port |
 | Production | Supabase PostgreSQL, reached only by the backend over verified TLS |
 
-The production profile uses the same direct or Supabase session pooler endpoint for Flyway and the runtime datasource, with separate credentials. The browser receives only the Spring API base URL. The Supabase Data API stays disabled and the application uses its own Spring Security and JWT authentication when the authentication milestone is implemented. See [deployment planning](deployment.md).
+The production profile uses the same direct or Supabase session pooler endpoint for Flyway and the runtime datasource, with separate credentials. The browser receives only the Spring API base URL. The Supabase Data API stays disabled. See [deployment planning](deployment.md).
 
 ## Implemented boundary
 
-The public HTTP surface includes `GET /actuator/health` and `POST /api/v1/auth/register`. Health checks the application and its database connectivity and returns only a status. React calls the registration API from `/register` through Axios. Spring Security permits only these methods and routes. Its CORS policy accepts explicit environment-specific frontend origins, with cookies and server sessions disabled. Reassess CSRF protection when refresh-token cookies are introduced. [Spring Security CORS](https://docs.spring.io/spring-security/reference/servlet/integrations/cors.html)
+The public HTTP surface includes health, registration, login, refresh, and logout. Current-user access requires a bearer JWT. Spring Security denies other endpoints by default. [API contracts](api-contracts.md)
 
 Flyway V1 implements the approved 11-table schema, including ownership-safe foreign keys for report attachments, chat insight sources, and refresh token replacements. PostgreSQL enforces uniqueness and maintains update timestamps. Feature-specific JPA mappings follow their respective milestones. [Database schema](database-schema.md)
 
 The registration controller, service, and DTOs live in `com.mindreflect.auth.registration`. Shared Hibernate entities and Spring Data JPA repositories live in `com.mindreflect.users`. The service hashes the password, inserts the active user, and creates default preferences in one transaction. It maps the named PostgreSQL email uniqueness violation to the same conflict response as its preliminary duplicate check.
 
+## Authentication and sessions
+
+`auth.login` verifies credentials with BCrypt. Unknown users are checked against a dummy BCrypt hash at the same configured cost. `security` uses Spring Security's Resource Server with HS256 JWTs carrying `sub` (user UUID), `iss`, `aud`, `iat`, `exp`, `jti`, and `role`. Tokens default to 15 minutes. Each protected request verifies signing, claim values, and the user's current active account and role. The UUID is the Spring principal and the role maps to `ROLE_USER` or `ROLE_ADMIN`. [Spring Security JWT](https://docs.spring.io/spring-security/reference/7.0/servlet/oauth2/resource-server/jwt.html)
+
+`auth.session` hashes random 32-byte opaque refresh credentials with SHA-256 and stores the hashes in `refresh_tokens`. Login starts a family with a seven-day deadline. Refresh and logout acquire the PostgreSQL user row lock before inspecting token state. A rotation writes a replacement, revokes the old token, and preserves the family and original expiry. If two requests present the same token, one can succeed. The second detects reuse and commits family-wide revocation before returning 401, including revocation of the first request's new refresh token. Logout affects the current family. Already-issued access tokens can remain valid until their expiration while the user stays active.
+
+The browser sends an exact trusted Origin, a non-simple `X-MindReflect-CSRF: 1` header, and JSON for every auth POST. The application checks all three before processing the request. Spring CORS allows credentials only for the session endpoints and uses an explicit origin allowlist. This CSRF policy assumes trusted origins run trusted scripts and browser cross-origin requests follow preflight rules. SameSite provides an additional cookie restriction. [OWASP CSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+
+React keeps access tokens in memory and restores the session through the HttpOnly cookie on startup. The protected Axios client retries a 401 once after a shared refresh. Login and refresh use a separate client. Web Locks serialize cookie-changing requests across same-origin tabs where supported, and BroadcastChannel shares sign-out events without credentials. Older browsers and tabs on distinct origins can still race. Authentication rejections clear state, while connectivity failures show a recoverable state. [Web Locks API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API)
+
+The fixed-window login and registration limiter uses the socket peer address and normalized email in bounded single-process memory. It ignores forwarding headers. On restart the counters reset, and multiple replicas need a shared rate-limiting strategy. Behind a reverse proxy, multiple users can share the same observed peer address.
+
 ## Planned boundaries
 
-Login and account sessions, conversations, mood tracking and reports will live within the monolith. Define each module's contract and persistence mapping from its approved milestone before implementation. See [API contracts](api-contracts.md) and the [database schema record](database-schema.md).
+Conversations, mood tracking and reports will live within the monolith. Define each module's contract and persistence mapping from its approved milestone before implementation. [Database schema](database-schema.md)

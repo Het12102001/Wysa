@@ -4,10 +4,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.mindreflect.auth.registration.DuplicateEmailException;
+import com.mindreflect.auth.login.InvalidLoginPasswordException;
+import com.mindreflect.security.AuthRateLimiter;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -39,7 +42,7 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleHttpMessageNotReadable(
             HttpMessageNotReadableException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         return new ResponseEntity<>(new ApiError(status.value(), "INVALID_JSON",
-                "Send a valid JSON object with name, email, and password."), headers, status);
+                "Send a valid JSON object with the required fields."), headers, status);
     }
 
     @Override
@@ -57,6 +60,19 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<ApiError> duplicateEmail(DuplicateEmailException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(409, "EMAIL_ALREADY_REGISTERED",
                 exception.getMessage(), Map.of("email", exception.getMessage())));
+    }
+
+    @ExceptionHandler(InvalidLoginPasswordException.class)
+    ResponseEntity<ApiError> invalidLoginPassword() {
+        return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).body(new ApiError(400, "VALIDATION_ERROR",
+                "Please correct the highlighted fields.", Map.of("password", "Use a valid password of up to 72 UTF-8 bytes.")));
+    }
+
+    @ExceptionHandler(AuthRateLimiter.LimitExceeded.class)
+    ResponseEntity<ApiError> rateLimited(AuthRateLimiter.LimitExceeded exception) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()))
+                .body(new ApiError(429, "RATE_LIMITED", "Too many attempts. Please wait and try again."));
     }
 
     @ExceptionHandler(Exception.class)

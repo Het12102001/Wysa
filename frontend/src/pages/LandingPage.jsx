@@ -26,6 +26,9 @@ export default function LandingPage() {
           >
             Create an account <ArrowRight size={18} aria-hidden="true" />
           </Link>
+          <Link to="/login" className="ml-4 inline-flex min-h-12 items-center font-semibold underline underline-offset-4">
+            Sign in
+          </Link>
           <BackendStatus status={status} onRetry={retry} />
         </div>
 

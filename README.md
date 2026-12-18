@@ -1,13 +1,13 @@
 # MindReflect AI
 
-MindReflect AI is a web application for everyday reflection and emotional awareness. The project includes a Spring Boot and React foundation, the approved 11-table PostgreSQL schema, and user registration. Login, chat, mood tracking and reports are planned for later review checkpoints.
+MindReflect AI is a web application for everyday reflection and emotional awareness. The project includes a Spring Boot and React foundation, the approved 11-table PostgreSQL schema, and registration with login and session management. Chat, mood tracking, and reports are planned for later review checkpoints.
 
 ## Stack and layout
 
 - Java 21, Maven Wrapper, Spring Boot 4.0.x, Spring Data JPA, Hibernate, Flyway, Actuator and Testcontainers.
 - React with JavaScript and JSX, Vite, Tailwind CSS, React Router, Axios, Lucide and Vitest.
 - Docker PostgreSQL 17 for development, containerized PostgreSQL for integration testing, and managed Supabase PostgreSQL for production.
-- Custom Spring Security and JWT are planned for authentication. Browser database access is mediated by Spring Boot.
+- Spring Security Resource Server verifies JWT access tokens. Spring Boot owns database access and rotates opaque refresh cookies.
 
 | Path | Contents |
 | --- | --- |
@@ -25,7 +25,17 @@ Install Java 21, Node.js 24 with npm, Git, and Docker Desktop with Compose. Star
 From the repository root, in the PowerShell session that will run the backend:
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+$envPath = (Resolve-Path .env).Path
+$envLines = Get-Content -LiteralPath $envPath
+if (-not ($envLines -match '^JWT_SECRET=\S+$')) {
+    $signingBytes = New-Object byte[] 32
+    $generator = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $generator.GetBytes($signingBytes) } finally { $generator.Dispose() }
+    $settings = @($envLines | Where-Object { $_ -notmatch '^JWT_SECRET=' })
+    $settings += 'JWT_SECRET=' + [Convert]::ToBase64String($signingBytes)
+    [IO.File]::WriteAllLines($envPath, [string[]]$settings, [Text.UTF8Encoding]::new($false))
+}
 docker compose config --quiet
 docker compose up -d --wait postgres
 docker compose ps
@@ -50,7 +60,9 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open the [local frontend](http://localhost:5173). It displays **Backend connected** after a healthy response. Vite uses port 5173 so it matches the default allowed origin. Select **Create an account** or open [local registration](http://localhost:5173/register). Enter synthetic details and a password such as `Example@123`. A successful submission shows a confirmation. Submitting the same email again should display a conflict beside the email field.
+Open the [local frontend](http://localhost:5173) and choose **Create an account**. Use synthetic details and a password such as `Example@123`. From the confirmation, choose **Sign in**, then reload the dashboard to verify session restoration. After signing out, visiting `/dashboard` should send you back to sign-in.
+
+Use `localhost` for both browser-facing URLs so they are same-site. The local database connection can continue using `127.0.0.1`.
 
 ## Environment variables
 
@@ -65,6 +77,13 @@ Docker Compose reads root `.env` for PostgreSQL configuration. The Spring proces
 | `SERVER_PORT` | Spring HTTP port, default `8080`. |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated frontend origins. Local default is `http://localhost:5173`. |
 | `VITE_API_BASE_URL` | Browser-visible Spring API base URL, local default `http://localhost:8080`. |
+| `JWT_SECRET` | Required Base64 signing key, generated from at least 32 random bytes and kept server-side. |
+| `JWT_ISSUER`, `JWT_AUDIENCE` | Defaults to `mindreflect-ai` and `mindreflect-api`. |
+| `JWT_ACCESS_TOKEN_EXPIRATION_SECONDS`, `REFRESH_TOKEN_EXPIRATION_SECONDS` | Defaults and maximums of 900 and 604800 seconds. |
+| `AUTH_COOKIE_SECURE`, `AUTH_COOKIE_SAME_SITE` | Local defaults are `false` and `Lax`. Production requires Secure cookies. |
+| `AUTH_RATE_WINDOW_SECONDS`, `AUTH_RATE_CAPACITY` | Default rate limit window and maximum key count are 300 seconds and 10000 keys. |
+| `AUTH_RATE_LOGIN_SOURCE`, `AUTH_RATE_LOGIN_ACCOUNT` | Login limits of 40 attempts per network peer and 10 per normalized account per window. |
+| `AUTH_RATE_REGISTER_SOURCE`, `AUTH_RATE_REGISTER_ACCOUNT` | Registration limits of 15 attempts per network peer and 6 per normalized account per window. |
 
 See the [Supabase deployment plan](docs/deployment.md) for production environment variables, verified TLS, session pooler connectivity and database grants. Keep real environment files and database credentials out of Git and the browser.
 
@@ -85,7 +104,7 @@ npm.cmd run build
 Pop-Location
 ```
 
-The backend tests use isolated PostgreSQL 17 containers and require a running Docker engine. They verify the schema and exercise the real registration API, including concurrent duplicates and transactional rollback. Frontend tests cover health and registration form behavior. CI runs these checks on GitHub Actions.
+The backend tests use isolated PostgreSQL 17 containers and require a running Docker engine. They exercise registration, JWT validation, concurrent refresh, reuse detection, cookie handling, and logout. Frontend tests cover both forms, protected navigation, session restoration, and single-flight refresh. CI runs these checks on GitHub Actions.
 
 ## Troubleshooting
 
@@ -111,4 +130,4 @@ Load `.env` as shown in the standard setup, then set `$env:DB_PORT = "15433"` in
 
 ## Milestone status
 
-Milestone 3 adds registration on top of the approved Flyway V1 schema. Registration creates an account and default preferences and leaves the user on a confirmation screen. Login is the next feature checkpoint. See [architecture](docs/architecture.md), [database schema](docs/database-schema.md) and [API contracts](docs/api-contracts.md).
+Milestone 4 adds login, session restoration, and the protected application shell on top of the approved Flyway V1 schema. [Architecture](docs/architecture.md) · [Database schema](docs/database-schema.md) · [API contracts](docs/api-contracts.md)

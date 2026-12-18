@@ -109,6 +109,7 @@ describe('registration page', () => {
     const confirmation = await screen.findByRole('heading', { name: 'Your account is ready' })
     expect(confirmation).toHaveFocus()
     expect(screen.getByText('test@example.test')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/')
     expect(screen.queryByLabelText('Password', { exact: true })).not.toBeInTheDocument()
     expect(registerUser).toHaveBeenCalledWith({

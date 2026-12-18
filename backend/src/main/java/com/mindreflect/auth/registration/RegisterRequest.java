@@ -1,7 +1,6 @@
 package com.mindreflect.auth.registration;
 
-import java.util.Locale;
-
+import com.mindreflect.users.EmailAddress;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -27,9 +26,7 @@ public record RegisterRequest(
         if (name != null) {
             name = name.strip();
         }
-        if (email != null) {
-            email = email.strip().toLowerCase(Locale.ROOT);
-        }
+        email = EmailAddress.normalize(email);
     }
 
     @Override

@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Testcontainers
-@ActiveProfiles("dev")
+@ActiveProfiles({"dev", "auth-test"})
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, useMainMethod = SpringBootTest.UseMainMethod.ALWAYS)
 class DatabaseSchemaTest {
 
@@ -423,7 +423,7 @@ class DatabaseSchemaTest {
 
         try (var restarted = new SpringApplicationBuilder(MindReflectApplication.class)
                 .web(WebApplicationType.NONE)
-                .profiles("dev")
+                .profiles("dev", "auth-test")
                 .run("--spring.datasource.url=" + postgres.getJdbcUrl(),
                         "--spring.datasource.username=" + postgres.getUsername(),
                         "--spring.datasource.password=" + postgres.getPassword())) {

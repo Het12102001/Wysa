@@ -1,11 +1,17 @@
 package com.mindreflect.security;
 
 import java.io.IOException;
+import java.net.URI;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import com.mindreflect.users.UserRepository;
 import com.mindreflect.web.ApiError;
 import tools.jackson.databind.ObjectMapper;
 
@@ -13,23 +19,33 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.OncePerRequestFilter;
 
 import static com.mindreflect.auth.registration.AuthController.REGISTER_PATH;
+import static com.mindreflect.security.AuthRoutes.*;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
 
     private static final String HEALTH_PATH = "/actuator/health";
+    private static final String[] SESSION_PATHS = {LOGIN, REFRESH, LOGOUT};
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -38,52 +54,123 @@ class SecurityConfig {
 
     @Bean
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-    SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper,
+    SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper, UserRepository users,
             @Value("${app.cors.allowed-origins}") String allowedOrigins) throws Exception {
-        var source = corsSource(allowedOrigins);
+        List<String> origins = Arrays.stream(allowedOrigins.split(",")).map(String::strip)
+                .filter(origin -> !origin.isEmpty()).toList();
+        origins.forEach(this::requireExplicitOrigin);
 
         return http
-                .cors(cors -> cors.configurationSource(source))
-                // Registration has no session or authentication cookie. Revisit this for refresh cookies.
+                .cors(cors -> cors.configurationSource(corsSource(origins)))
+                // The filter protects every auth POST using exact Origin, a custom header, and JSON.
                 .csrf(AbstractHttpConfigurer::disable)
+                .addFilterBefore(authRequestGuard(origins, mapper), CsrfFilter.class)
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
+                .oauth2ResourceServer(server -> server
+                        .authenticationEntryPoint((request, response, failure) -> requireAuthentication(response, mapper))
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {
+                            String role = token.getClaimAsString("role");
+                            var user = users.findByIdAndActiveTrue(UUID.fromString(token.getSubject()))
+                                    .filter(account -> account.getRole().name().equals(role))
+                                    .orElseThrow(() -> new OAuth2AuthenticationException(new OAuth2Error("invalid_token")));
+                            return new JwtAuthenticationToken(token, List.of(new SimpleGrantedAuthority("ROLE_" + role)),
+                                    user.getId().toString());
+                        })))
                 .exceptionHandling(errors -> errors
-                        .authenticationEntryPoint((request, response, exception) -> deny(response, mapper))
-                        .accessDeniedHandler((request, response, exception) -> deny(response, mapper)))
+                        .authenticationEntryPoint((request, response, failure) -> {
+                            if (PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, CURRENT_USER).matches(request)) {
+                                requireAuthentication(response, mapper);
+                            } else {
+                                writeError(response, mapper, 403, "ACCESS_DENIED", "Access denied.");
+                            }
+                        })
+                        .accessDeniedHandler((request, response, failure) ->
+                                writeError(response, mapper, 403, "ACCESS_DENIED", "Access denied.")))
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers(HttpMethod.POST, REGISTER_PATH).permitAll()
+                        .requestMatchers(HttpMethod.POST, REGISTER_PATH, LOGIN, REFRESH, LOGOUT).permitAll()
                         .requestMatchers(HttpMethod.GET, HEALTH_PATH).permitAll()
+                        .requestMatchers(HttpMethod.GET, CURRENT_USER).authenticated()
                         .anyRequest().denyAll())
                 .build();
     }
 
-    private UrlBasedCorsConfigurationSource corsSource(String allowedOrigins) {
-        List<String> origins = Arrays.stream(allowedOrigins.split(",")).map(String::strip)
-                .filter(origin -> !origin.isEmpty()).toList();
-        if (origins.stream().anyMatch(origin -> origin.contains("*"))) {
-            throw new IllegalArgumentException("CORS requires explicit frontend origins.");
+    private void requireExplicitOrigin(String origin) {
+        URI uri = URI.create(origin);
+        if (uri.getHost() == null || !List.of("http", "https").contains(uri.getScheme()) || origin.contains("*")
+                || uri.getRawUserInfo() != null || !uri.getRawPath().isEmpty()
+                || uri.getRawQuery() != null || uri.getRawFragment() != null) {
+            throw new IllegalArgumentException("CORS requires explicit HTTP or HTTPS frontend origins.");
         }
+    }
+
+    private UrlBasedCorsConfigurationSource corsSource(List<String> origins) {
         var source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration(REGISTER_PATH, corsPolicy(origins, HttpMethod.POST));
-        source.registerCorsConfiguration(HEALTH_PATH, corsPolicy(origins, HttpMethod.GET));
+        source.registerCorsConfiguration(HEALTH_PATH, corsPolicy(origins, HttpMethod.GET, false));
+        source.registerCorsConfiguration(CURRENT_USER, corsPolicy(origins, HttpMethod.GET, false));
+        source.registerCorsConfiguration(REGISTER_PATH, corsPolicy(origins, HttpMethod.POST, false));
+        for (String path : SESSION_PATHS) {
+            source.registerCorsConfiguration(path, corsPolicy(origins, HttpMethod.POST, true));
+        }
         return source;
     }
 
-    private CorsConfiguration corsPolicy(List<String> origins, HttpMethod method) {
+    private CorsConfiguration corsPolicy(List<String> origins, HttpMethod method, boolean credentials) {
         var configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of(method.name()));
-        configuration.setAllowedHeaders(List.of("Content-Type", "Accept"));
+        configuration.setAllowedHeaders(List.of(HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, HttpHeaders.AUTHORIZATION, CSRF_HEADER));
+        configuration.setAllowCredentials(credentials);
+        configuration.setExposedHeaders(List.of(HttpHeaders.RETRY_AFTER));
         return configuration;
     }
 
-    private void deny(HttpServletResponse response, ObjectMapper mapper) throws IOException {
-        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+    private OncePerRequestFilter authRequestGuard(List<String> origins, ObjectMapper mapper) {
+        var authPost = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/auth/**");
+        return new OncePerRequestFilter() {
+            @Override
+            protected boolean shouldNotFilter(HttpServletRequest request) {
+                return !authPost.matches(request);
+            }
+
+            @Override
+            protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+                    throws ServletException, IOException {
+                String origin = request.getHeader(HttpHeaders.ORIGIN);
+                if (origin == null || !origins.contains(origin) || !"1".equals(request.getHeader(CSRF_HEADER))) {
+                    writeError(response, mapper, 403, "CSRF_REJECTED", "The request could not be verified.");
+                    return;
+                }
+                if (!isJson(request.getContentType())) {
+                    writeError(response, mapper, 415, "UNSUPPORTED_MEDIA_TYPE", "Send an application/json request.");
+                    return;
+                }
+                chain.doFilter(request, response);
+            }
+        };
+    }
+
+    private boolean isJson(String value) {
+        try {
+            return value != null && MediaType.APPLICATION_JSON.includes(MediaType.parseMediaType(value));
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    private void requireAuthentication(HttpServletResponse response, ObjectMapper mapper) throws IOException {
+        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+        writeError(response, mapper, 401, "AUTHENTICATION_REQUIRED", "Sign in to continue.");
+    }
+
+    private void writeError(HttpServletResponse response, ObjectMapper mapper, int status, String code, String message)
+            throws IOException {
+        response.setStatus(status);
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        mapper.writeValue(response.getOutputStream(), new ApiError(403, "ACCESS_DENIED", "Access denied."));
+        mapper.writeValue(response.getOutputStream(), new ApiError(status, code, message));
     }
 }

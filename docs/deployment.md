@@ -10,6 +10,8 @@ Supabase manages production PostgreSQL. The backend runs with `SPRING_PROFILES_A
 
 For registration, the runtime role needs `SELECT` and `INSERT` on `mindreflect.users` and `mindreflect.user_preferences`. Database defaults are read back by Hibernate. The registration transaction has no write access requirement on consent or token tables.
 
+Authentication also needs `SELECT`, `INSERT`, and `UPDATE` on `mindreflect.refresh_tokens`. PostgreSQL requires `UPDATE` privilege on at least one `users` column for the row lock. Grant column-level `UPDATE (updated_at)` on `mindreflect.users` to the runtime role for that purpose. [PostgreSQL SELECT privileges](https://www.postgresql.org/docs/17/sql-select.html)
+
 | Backend variable | Production value |
 | --- | --- |
 | `SPRING_PROFILES_ACTIVE` | `prod` |
@@ -21,5 +23,14 @@ For registration, the runtime role needs `SELECT` and `INSERT` on `mindreflect.u
 | `DB_SSL_ROOT_CERT` | Absolute path to the Supabase CA certificate |
 | `SERVER_PORT` | Backend HTTP port supplied by the hosting platform, defaults to `8080` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated frontend origins with scheme and host |
+| `JWT_SECRET` | Base64 encoding of at least 32 securely generated random bytes, deployed as a backend-only secret |
+| `JWT_ISSUER`, `JWT_AUDIENCE` | Stable deployment-specific claims |
+| `JWT_ACCESS_TOKEN_EXPIRATION_SECONDS`, `REFRESH_TOKEN_EXPIRATION_SECONDS` | Defaults and maximums of 900 and 604800 seconds |
+| `AUTH_COOKIE_SECURE` | `true`, required in production |
+| `AUTH_COOKIE_SAME_SITE` | Prefer `Lax` for same-origin or same-site HTTPS |
 
-Flyway V1 is verified locally. Supabase provisioning, production migrations, and live deployment verification are pending.
+The host-only refresh cookie uses HttpOnly, the `/api/v1/auth` path, and a Max-Age tied to the original deadline. Prefer a same-origin reverse proxy or same-site custom domains. Separate sites such as Vercel and Render defaults generally require `SameSite=None; Secure`, and browser third-party cookie restrictions may still block restoration. Validate registration, login, reload, and logout in the actual deployed browser environment. [MDN Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie)
+
+Configure the `AUTH_RATE_*` variables for the deployment, taking shared proxy source addresses into account. The in-memory limiter applies per instance. Keep the signing key consistent across instances. Replacing it immediately invalidates existing access tokens.
+
+Flyway V1 and authentication are verified locally. Supabase provisioning, production migrations, and deployed browser verification are pending.

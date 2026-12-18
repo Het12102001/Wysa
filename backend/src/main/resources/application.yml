@@ -19,6 +19,24 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  forward-headers-strategy: none
+
+app:
+  auth:
+    jwt-secret: ${JWT_SECRET:}
+    issuer: ${JWT_ISSUER:mindreflect-ai}
+    audience: ${JWT_AUDIENCE:mindreflect-api}
+    access-seconds: ${JWT_ACCESS_TOKEN_EXPIRATION_SECONDS:900}
+    refresh-seconds: ${REFRESH_TOKEN_EXPIRATION_SECONDS:604800}
+    cookie-secure: ${AUTH_COOKIE_SECURE:true}
+    cookie-same-site: ${AUTH_COOKIE_SAME_SITE:Lax}
+    rate:
+      window-seconds: ${AUTH_RATE_WINDOW_SECONDS:300}
+      capacity: ${AUTH_RATE_CAPACITY:10000}
+      login-source: ${AUTH_RATE_LOGIN_SOURCE:40}
+      login-account: ${AUTH_RATE_LOGIN_ACCOUNT:10}
+      register-source: ${AUTH_RATE_REGISTER_SOURCE:15}
+      register-account: ${AUTH_RATE_REGISTER_ACCOUNT:6}
 
 logging:
   level:

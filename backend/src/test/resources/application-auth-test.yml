@@ -1,0 +1,6 @@
+app:
+  auth:
+    jwt-secret: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    rate:
+      login-source: 100
+      register-source: 100

@@ -193,6 +193,12 @@
   text-underline-offset: 0.2em;
 }
 
+.registration-confirmation .registration-submit {
+  display: inline-flex;
+  margin-top: 1.65rem;
+  margin-inline-end: 1rem;
+}
+
 @media (min-width: 56rem) {
   .registration-layout {
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);

@@ -40,7 +40,7 @@ import static org.mockito.Mockito.doAnswer;
 
 @Testcontainers
 @ExtendWith(OutputCaptureExtension.class)
-@ActiveProfiles("dev")
+@ActiveProfiles({"dev", "auth-test"})
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         useMainMethod = SpringBootTest.UseMainMethod.ALWAYS,
@@ -233,10 +233,10 @@ class RegistrationIntegrationTest {
         assertThat(health.statusCode()).isEqualTo(200);
         assertThat(health.body()).isEqualTo("{\"status\":\"UP\"}");
 
+        assertThat(send(request("/api/v1/users/me").GET()).statusCode()).isEqualTo(401);
         List<HttpResponse<String>> denied = List.of(
-                send(request("/api/v1/users/me").GET()),
                 send(request(REGISTER_PATH).GET()),
-                send(request("/api/v1/auth/login").POST(HttpRequest.BodyPublishers.noBody())));
+                send(request("/api/v1/reports").GET()));
         assertThat(denied).allSatisfy(response -> {
             assertThat(response.statusCode()).isEqualTo(403);
             assertThat(mapper.readTree(response.body()).path("code").asString()).isEqualTo("ACCESS_DENIED");
@@ -273,6 +273,7 @@ class RegistrationIntegrationTest {
 
     private HttpResponse<String> post(String body) throws Exception {
         return send(request(REGISTER_PATH).header("Content-Type", "application/json")
+                .header("Origin", "http://localhost:5173").header("X-MindReflect-CSRF", "1")
                 .POST(HttpRequest.BodyPublishers.ofString(body)));
     }
 

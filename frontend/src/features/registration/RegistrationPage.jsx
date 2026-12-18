@@ -1,51 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Circle, Eye, EyeOff, Sprout } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Circle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { registerUser } from './registrationApi.js'
 import { passwordRequirements, validationErrors } from './registrationValidation.js'
-import './registration.css'
+import AuthField from '../auth/AuthField.jsx'
+import AuthLayout from '../auth/AuthLayout.jsx'
 
 const initialValues = { name: '', email: '', password: '', confirmPassword: '' }
-
-function FormField({ name, label, value, onChange, error, readOnly, type, autoComplete, passwordHelp }) {
-  const [visible, setVisible] = useState(false)
-  const passwordField = type === 'password'
-  const VisibilityIcon = visible ? EyeOff : Eye
-  const description = [error ? `${name}-error` : null, passwordHelp ? 'password-requirements' : null]
-    .filter(Boolean).join(' ')
-
-  return (
-    <div className="registration-field">
-      <label htmlFor={name}>{label}</label>
-      <div className={passwordField ? 'registration-password-field' : undefined}>
-        <input
-          id={name}
-          name={name}
-          type={passwordField && visible ? 'text' : type}
-          autoComplete={autoComplete}
-          value={value}
-          onChange={onChange}
-          readOnly={readOnly}
-          required
-          aria-invalid={Boolean(error)}
-          aria-describedby={description || undefined}
-        />
-        {passwordField && (
-          <button
-            type="button"
-            className="registration-visibility"
-            aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
-            onClick={() => setVisible(!visible)}
-          >
-            <VisibilityIcon size={18} aria-hidden="true" />
-          </button>
-        )}
-      </div>
-      {error && <p className="registration-field-error" id={`${name}-error`}>{error}</p>}
-    </div>
-  )
-}
 
 function PasswordRequirements({ password }) {
   return (
@@ -126,6 +88,8 @@ export default function RegistrationPage() {
       const response = error.response
       if (response?.status === 409) {
         showErrors({ email: 'This email address is already registered.' })
+      } else if (response?.status === 429) {
+        setNotice('Too many attempts. Please wait and try again.')
       } else if (response?.data?.code === 'VALIDATION_ERROR') {
         showErrors(response.data.fieldErrors ?? {}, 'Please correct the highlighted fields.')
       } else if (!response) {
@@ -141,7 +105,7 @@ export default function RegistrationPage() {
 
   function field(name, label, type, autoComplete) {
     return (
-      <FormField
+      <AuthField
         name={name}
         label={label}
         value={values[name]}
@@ -156,21 +120,13 @@ export default function RegistrationPage() {
   }
 
   return (
-    <div className="registration-shell mx-auto w-full max-w-[88rem] px-6 sm:px-12 lg:px-16">
-      <header className="site-header">
-        <Link to="/" aria-label="MindReflect AI home" className="registration-brand">
-          <span className="brand-mark"><Sprout size={22} strokeWidth={1.65} aria-hidden="true" /></span>
-          <span className="brand-name">MindReflect <span>AI</span></span>
-        </Link>
-      </header>
-      <main className="registration-layout">
-        <div className="registration-photo" aria-hidden="true" />
-        <div className="registration-panel">
+    <AuthLayout>
           {registeredEmail !== null ? (
             <section className="registration-confirmation" aria-labelledby="registration-confirmation">
               <span className="registration-check"><Check size={25} aria-hidden="true" /></span>
               <h1 id="registration-confirmation" ref={confirmation} tabIndex={-1}>Your account is ready</h1>
               <p>Your MindReflect AI account was created for <strong>{registeredEmail}</strong>.</p>
+              <Link to="/login" className="registration-submit">Sign in <ArrowRight size={18} aria-hidden="true" /></Link>
               <Link to="/" className="registration-home"><ArrowLeft size={16} aria-hidden="true" /> Back to home</Link>
             </section>
           ) : (
@@ -192,8 +148,6 @@ export default function RegistrationPage() {
               </form>
             </>
           )}
-        </div>
-      </main>
-    </div>
+    </AuthLayout>
   )
 }
