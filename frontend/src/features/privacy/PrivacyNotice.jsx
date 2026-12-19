@@ -9,7 +9,8 @@ export default function PrivacyNotice({ version }) {
           check-in history and mood statistics. Optional reflection reports are planned.</p>
         <p>If you allow AI processing and send a chat message, its text and a limited history from that conversation
           are sent to Groq, an external AI provider. Avoid sharing identifying details or credentials.
-          Conversation analysis and report generation are separate choices. Report and notification preferences control
+          When you explicitly request an insight with conversation analysis enabled, Groq receives a limited selection of your own
+          messages from that conversation. Report generation is a separate choice. Report and notification preferences control
           which features you want when the required consent is in place.</p>
         <p>You can withdraw optional consent in Settings. Withdrawal stops future processing that relies on that choice
           and removes affected derived insights or reports. Your original conversations and mood entries remain available.</p>

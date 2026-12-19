@@ -96,9 +96,15 @@ Approved pairs are `1/VERY_LOW`, `2/LOW`, `3/NEUTRAL`, `4/GOOD`, and `5/VERY_GOO
 | summary | TEXT | Nullable |
 | model_version | VARCHAR(100) | Source model version |
 | prompt_version | VARCHAR(30) | Source prompt version |
-| created_at | TIMESTAMPTZ | Common timestamp rules |
+| created_at | TIMESTAMPTZ | Outcome timestamp for application-managed analysis |
+| analysis_state, schema_version | VARCHAR(16), SMALLINT | Nullable for legacy rows. Active rows use PROCESSING, COMPLETED, or FAILED |
+| source_at, input_complete | TIMESTAMPTZ, BOOLEAN | Source message timestamp and input completeness, nullable for legacy rows |
+| coping_strategies, goals | JSONB | Arrays, default `[]` |
+| evidence_quality | VARCHAR(12) | LIMITED, MODERATE, or STRONG for completed analyses |
+| lease_id, lease_until | UUID, TIMESTAMPTZ | Present during processing |
+| failure_code | VARCHAR(32) | Safe outcome code, present on failure |
 
-The composite FK references `messages(conversation_id, id)`. Index on `(conversation_id, created_at)`. PostgreSQL checks collection shape. The extraction service will validate array members, check consent, and accept only `USER` messages as sources. Store observations about reflections and avoid clinical interpretations.
+The composite FK references `messages(conversation_id, id)`. Flyway V2 adds the analysis columns and a partial index for completed source timelines. PostgreSQL checks JSON collection shape and state metadata consistency. Application validation checks the collection members, provenance, and consent. [Conversation analysis](conversation-analysis.md)
 
 ### reports
 

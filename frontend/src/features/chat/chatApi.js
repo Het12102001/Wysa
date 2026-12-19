@@ -34,5 +34,13 @@ export function conversationApi(client) {
       })
       return data
     },
+    async analysis(id, signal) {
+      const { data } = await client.get(root + '/' + id + '/analysis', { signal })
+      return data
+    },
+    async requestAnalysis(id) {
+      const { data } = await client.post(root + '/' + id + '/analysis')
+      return data
+    },
   }
 }

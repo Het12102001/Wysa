@@ -17,6 +17,7 @@
 | Implemented | `GET /api/v1/conversations` | List the authenticated user's conversations. |
 | Implemented | `GET, PATCH, DELETE /api/v1/conversations/{conversationId}` | Read, rename, archive, restore, or delete. |
 | Implemented | `GET, POST /api/v1/conversations/{conversationId}/messages` | Read older messages or send a new message. |
+| Implemented | `GET, POST /api/v1/conversations/{conversationId}/analysis` | Read the current insight or request analysis of the current user-message revision. |
 | Implemented | `GET, PUT /api/v1/moods/today` | Read or replace today's mood check-in in the saved timezone. |
 | Implemented | `GET /api/v1/moods`, `GET /api/v1/moods/summary` | Read owned history or aggregated statistics for a date range. |
 | Implemented | `DELETE /api/v1/moods/{id}` | Remove one owned check-in. |
@@ -230,3 +231,35 @@ Responses use HTTP 201 for creation and 200 for replacement. Both return the sam
 - `DELETE /api/v1/moods/{id}` returns HTTP 204 for an owned entry and 404 for an unknown or foreign UUID. Summary queries reflect deletions immediately.
 
 Date ranges are inclusive ISO calendar dates and span at most 366 days. History defaults to the latest 30 local dates and summary defaults to seven. Omitted end means today. Omitted start counts back from the end using the endpoint default. An entirely future summary returns 400. Missing or outdated privacy acknowledgement returns 403 with `PRIVACY_ACKNOWLEDGEMENT_REQUIRED` for writes. Mutation throttling returns HTTP 429 with `Retry-After`. [Mood tracking data and calculations](mood-tracking.md)
+
+## Conversation analysis
+
+Send a bearer JWT to `GET /api/v1/conversations/{conversationId}/analysis` to read the current state. `POST` to the same URL with an empty body to request analysis. A queued or active revision returns 202. A completed or ineligible revision returns 200. The endpoint returns 404 for missing or foreign conversations and 401 for unauthenticated requests.
+
+An example successful status after completion follows.
+
+```json
+{
+  "conversationId": "c60270c0-174a-4d5c-b870-fd46aadc48e1",
+  "status": "COMPLETED",
+  "reason": null,
+  "inputComplete": true,
+  "sourceAt": "2026-12-18T10:00:00Z",
+  "analyzedAt": "2026-12-18T10:00:10Z",
+  "model": "openai/gpt-oss-120b",
+  "promptVersion": "wellness-analysis-v1",
+  "insight": {
+    "schemaVersion": 1,
+    "emotionalSignals": [],
+    "themes": ["Daily routines"],
+    "positiveMoments": [],
+    "challenges": [],
+    "copingStrategies": ["Taking a short walk"],
+    "goals": [],
+    "summary": "The user described taking a short walk.",
+    "evidenceQuality": "LIMITED"
+  }
+}
+```
+
+GET returns `READY` for an eligible revision and `SKIPPED` with `EMPTY_CONVERSATION`, `INSUFFICIENT_CONTENT`, or `CONSENT_REQUIRED` when analysis is unavailable. Missing permission on POST returns 403 with `ANALYSIS_CONSENT_REQUIRED`. Throttled or queued-at-capacity requests return 429 with `Retry-After`. Poll GET while processing. Recoverable provider or lease failures appear as `FAILED` with a safe reason. Only a completed current revision carries an insight. [Conversation analysis details](conversation-analysis.md)

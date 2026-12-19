@@ -16,6 +16,20 @@ interface MessageRepository extends Repository<Message, UUID> {
     List<Message> recent(UUID id, Pageable size);
 
     @Query("""
+            select m from Message m where m.conversationId = :id and m.sender = :sender
+            and exists (select 1 from Conversation c where c.id = :id and c.ownerId = :owner)
+            order by m.createdAt desc, m.id desc
+            """)
+    List<Message> analysisMessages(UUID owner, UUID id, MessageSender sender, Pageable size);
+
+    @Query("""
+            select m.id from Message m where m.conversationId = :id and m.sender = :sender
+            and exists (select 1 from Conversation c where c.id = :id and c.ownerId = :owner)
+            order by m.createdAt desc, m.id desc
+            """)
+    List<UUID> latestIds(UUID owner, UUID id, MessageSender sender, Pageable size);
+
+    @Query("""
             select m from Message m where m.conversationId = :id
             and (m.createdAt < :time or (m.createdAt = :time and m.id < :messageId))
             order by m.createdAt desc, m.id desc

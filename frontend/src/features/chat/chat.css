@@ -57,6 +57,14 @@
 .chat-user > span { text-align: end; }
 .chat-user p { background: #dfeade; }
 .chat-pending { color: #40594a; margin: .75rem 0 .2rem; font-size: .9rem; }
+.chat-insight { max-width: 56rem; margin: 1rem auto 0; border: 1px solid #d5dfd2; border-radius: .75rem; background: #f5f7ef; }
+.chat-insight summary { width: fit-content; padding: .6rem .8rem; color: #315440; font-weight: 650; cursor: pointer; }
+.chat-insight-body { display: grid; gap: .6rem; padding: 0 .8rem .8rem; font-size: .9rem; overflow-wrap: anywhere; }
+.chat-insight-body > button { justify-self: start; }
+.chat-insight-body [role="alert"] { color: #813625; }
+.chat-insight-result { display: grid; gap: .55rem; }
+.chat-insight-result h3 { font-weight: 650; }
+.chat-insight-result ul { list-style: disc; padding-inline-start: 1.15rem; }
 .chat-composer { padding: .65rem clamp(.8rem, 3vw, 1.5rem) .9rem; border-top: 1px solid #dfe3d7; }
 .chat-hint { font-size: .83rem; line-height: 1.45; color: #4b5e50; }
 .chat-input-row { flex-wrap: nowrap; align-items: flex-end; margin: .5rem 0; }

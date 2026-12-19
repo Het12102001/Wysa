@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 @Component
-class ChatSafetyService {
+public class ChatSafetyService {
 
     static final String CRISIS_REPLY = "I’m concerned about your immediate safety. Please contact local emergency services "
             + "now or ask a trusted person nearby to help you get immediate support. If you can, stay with someone you trust.";
@@ -33,7 +33,7 @@ class ChatSafetyService {
             + "|(?:jdbc:)?postgres(?:ql)?://\\S+)");
     private static final Pattern CONTROL = Pattern.compile("[\\p{Cc}&&[^\\n\\r\\t]]|\\p{Cs}");
 
-    boolean imminentRisk(String text) {
+    public boolean imminentRisk(String text) {
         String normalized = normalize(text);
         if (REPORTED_QUOTE.matcher(normalized).find()) {
             normalized = QUOTED.matcher(normalized).replaceAll(" ");
@@ -41,12 +41,12 @@ class ChatSafetyService {
         return FIRST_PERSON_RISK.matcher(normalized).find();
     }
 
-    boolean acceptableOutput(String text) {
+    public boolean acceptableOutput(String text) {
         return !UNSAFE_OUTPUT.matcher(normalize(text)).find() && !SECRET.matcher(text).find()
                 && !EMAIL.matcher(text).find() && validApplicationText(text);
     }
 
-    String redactForProvider(String text) {
+    public String redactForProvider(String text) {
         return EMAIL.matcher(SECRET.matcher(text).replaceAll("[redacted credential]"))
                 .replaceAll("[redacted email]");
     }

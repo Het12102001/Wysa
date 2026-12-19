@@ -1,6 +1,6 @@
 # MindReflect AI
 
-MindReflect AI is a web application for everyday reflection and emotional awareness. It includes registration, login, onboarding, privacy settings, private wellness chat, and manual mood tracking, backed by the approved 11-table PostgreSQL schema. Reports are planned for a later review checkpoint.
+MindReflect AI is a web application for everyday reflection and emotional awareness. It includes registration, login, onboarding, privacy settings, private wellness chat, manual mood tracking, and optional conversation insights, backed by the approved 11-table PostgreSQL schema. Reports are planned for a later review checkpoint.
 
 ## Stack and layout
 
@@ -138,3 +138,5 @@ Load `.env` as shown in the standard setup, then set `$env:DB_PORT = "15433"` in
 Milestone 6 adds authenticated conversation management and wellness chat with limited conversation history. To use live chat locally, set the Groq key in the root `.env`, load it using the backend startup instructions, grant AI processing in Settings, and select **Start a conversation**. The application can start without the key. Ordinary generation then reports temporary unavailability, while account and conversation management remain available. Automated tests override the provider with a loopback mock and need no real key. [Chatbot architecture](docs/chatbot-architecture.md) · [AI safety](docs/ai-safety.md) · [Privacy and consent](docs/privacy-and-consent.md)
 
 Milestone 7 adds a daily check-in directly on the dashboard. Open **Mood** for seven- and 30-day trends, a monthly calendar, and recent history. The saved account timezone determines the date of each new check-in. The feature works with current privacy acknowledgement alone. [Mood tracking](docs/mood-tracking.md)
+
+Milestone 8 adds optional conversation analysis to the chat workspace. Grant AI processing and conversation analysis, then use **Reflection insights** in a conversation with a meaningful user message. The backend needs the same Groq setup as chat. `ANALYSIS_MIN_WORDS`, `ANALYSIS_MAX_MESSAGES` and `ANALYSIS_MAX_INPUT_BYTES` configure the eligibility threshold and input limits. [Conversation analysis](docs/conversation-analysis.md)

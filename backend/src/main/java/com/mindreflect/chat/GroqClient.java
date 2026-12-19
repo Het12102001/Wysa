@@ -23,7 +23,7 @@ import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
-class GroqClient {
+public class GroqClient {
 
     private static final Logger LOG = LoggerFactory.getLogger(GroqClient.class);
     private static final int MAX_RESPONSE_BYTES = 65536;
@@ -54,6 +54,14 @@ class GroqClient {
     }
 
     String complete(List<ProviderMessage> messages) {
+        return complete(messages, false);
+    }
+
+    public String completeJson(List<ProviderMessage> messages) {
+        return complete(messages, true);
+    }
+
+    private String complete(List<ProviderMessage> messages, boolean structured) {
         if (config.apiKey() == null || config.apiKey().isBlank()) {
             throw unavailable();
         }
@@ -62,7 +70,10 @@ class GroqClient {
         request.put("messages", messages);
         request.put("stream", false);
         request.put("max_completion_tokens", config.maxCompletionTokens());
-        request.put("temperature", config.temperature());
+        request.put("temperature", structured ? 0.1 : config.temperature());
+        if (structured) {
+            request.put("response_format", Map.of("type", "json_object"));
+        }
         if (List.of("openai/gpt-oss-120b", "openai/gpt-oss-20b").contains(config.model())) {
             request.put("include_reasoning", false);
         }
@@ -71,7 +82,7 @@ class GroqClient {
         try {
             String reply = http.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON)
                     .accept(MediaType.APPLICATION_JSON).headers(headers -> headers.setBearerAuth(config.apiKey()))
-                    .body(request).exchange((sent, response) -> read(response));
+                    .body(request).exchange((sent, response) -> read(response, structured ? 12000 : 4000));
             LOG.debug("AI provider completion succeeded after {} ms", elapsed(started));
             return reply;
         } catch (ApiRequestException failure) {
@@ -84,7 +95,7 @@ class GroqClient {
         }
     }
 
-    private String read(ClientHttpResponse response) throws IOException {
+    private String read(ClientHttpResponse response, int maxCharacters) throws IOException {
         int status = response.getStatusCode().value();
         if (status == 429) {
             long delay = 30;
@@ -120,7 +131,7 @@ class GroqClient {
                 throw invalidReply();
             }
             String reply = content.asString().strip();
-            if (reply.isBlank() || reply.codePointCount(0, reply.length()) > 4000) {
+            if (reply.isBlank() || reply.codePointCount(0, reply.length()) > maxCharacters) {
                 throw invalidReply();
             }
             return reply;
@@ -154,7 +165,7 @@ class GroqClient {
         return new ApiRequestException(504, "AI_SERVICE_TIMEOUT", "The reply took too long. Please try again.");
     }
 
-    record ProviderMessage(String role, String content) {
+    public record ProviderMessage(String role, String content) {
         @Override
         public String toString() {
             return "ProviderMessage[redacted]";

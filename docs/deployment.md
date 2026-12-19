@@ -41,4 +41,6 @@ For chat, grant the runtime role `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `
 
 For manual mood tracking, grant the runtime role `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `mindreflect.mood_entries`. The account deletion cascade and Flyway-managed uniqueness constraints also apply. [Mood tracking](mood-tracking.md)
 
-Flyway V1 and authentication are verified locally. Supabase provisioning, production migrations, and deployed browser verification are pending.
+Conversation analysis also needs runtime `INSERT` and `UPDATE` on `mindreflect.chat_insights`, in addition to the existing `SELECT` and `DELETE` grants. Run Flyway V2 using the migration login before admitting runtime traffic. [Conversation analysis](conversation-analysis.md)
+
+Flyway V1 and V2 and authentication are verified locally. Supabase provisioning, production migrations, and deployed browser verification are pending.

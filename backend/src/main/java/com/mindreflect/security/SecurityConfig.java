@@ -50,6 +50,7 @@ class SecurityConfig {
     private static final String CONVERSATIONS = "/api/v1/conversations";
     private static final String CONVERSATION_DETAIL = CONVERSATIONS + "/{conversationId}";
     private static final String MESSAGE_PATH = CONVERSATION_DETAIL + "/messages";
+    private static final String ANALYSIS_PATH = CONVERSATION_DETAIL + "/analysis";
     private static final String MOODS = "/api/v1/moods";
     private static final String TODAY_MOOD = MOODS + "/today";
     private static final String MOOD_SUMMARY = MOODS + "/summary";
@@ -82,6 +83,8 @@ class SecurityConfig {
                 patterns.matcher(HttpMethod.DELETE, CONVERSATION_DETAIL),
                 patterns.matcher(HttpMethod.GET, MESSAGE_PATH),
                 patterns.matcher(HttpMethod.POST, MESSAGE_PATH),
+                patterns.matcher(HttpMethod.GET, ANALYSIS_PATH),
+                patterns.matcher(HttpMethod.POST, ANALYSIS_PATH),
                 patterns.matcher(HttpMethod.GET, MOODS),
                 patterns.matcher(HttpMethod.GET, TODAY_MOOD),
                 patterns.matcher(HttpMethod.PUT, TODAY_MOOD),
@@ -145,6 +148,7 @@ class SecurityConfig {
         source.registerCorsConfiguration(CONVERSATIONS, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
         source.registerCorsConfiguration(CONVERSATION_DETAIL, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PATCH, HttpMethod.DELETE));
         source.registerCorsConfiguration(MESSAGE_PATH, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
+        source.registerCorsConfiguration(ANALYSIS_PATH, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
         source.registerCorsConfiguration(MOODS, corsPolicy(origins, false, HttpMethod.GET));
         source.registerCorsConfiguration(TODAY_MOOD, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PUT));
         source.registerCorsConfiguration(MOOD_SUMMARY, corsPolicy(origins, false, HttpMethod.GET));

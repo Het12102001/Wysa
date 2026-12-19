@@ -32,11 +32,13 @@ The fixed-window login and registration limiter uses the socket peer address and
 
 ## Planned boundaries
 
-Future insight extraction and reports will live within the monolith. [Database schema](database-schema.md)
+Future reports will live within the monolith. [Database schema](database-schema.md)
 
 ## Chat and conversations
 
 The `conversations` package owns conversation metadata and ownership checks. The `chat` package owns message history, the versioned wellness prompt, provider dispatch, and atomic turn persistence. It verifies current consent before the network call and again under the existing user lock before saving. Durable message IDs provide completed-send replay using the existing schema. [Chatbot architecture](chatbot-architecture.md) · [AI safety](ai-safety.md)
+
+The `insights` package analyzes user-authored messages on explicit request, with a dedicated prompt and bounded executor. It reuses the Groq transport and consent synchronization already used by chat. Flyway V2 adds insight lifecycle and provenance fields. The reusable query service provides current, consented insights for future reports. [Conversation analysis](conversation-analysis.md)
 
 ## Daily mood tracking
 

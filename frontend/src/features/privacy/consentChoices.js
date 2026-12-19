@@ -8,7 +8,7 @@ export const optionalConsents = [
   {
     type: 'CONVERSATION_ANALYSIS',
     title: 'Conversation analysis',
-    description: 'Allow AI to turn your conversations into reflection insights when AI processing is enabled.',
+    description: 'Allow Groq to analyze a limited selection of your messages when you request a reflection insight.',
     disabled: 'Conversation insights and AI reports stay unavailable.',
   },
   {

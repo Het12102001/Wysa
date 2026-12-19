@@ -89,7 +89,8 @@ class DatabaseSchemaTest {
                 GROUP BY table_name
                 ORDER BY table_name
                 """)).containsExactly(
-                "chat_insights: id conversation_id source_message_id emotions themes positive_moments challenges summary model_version prompt_version created_at",
+                "chat_insights: id conversation_id source_message_id emotions themes positive_moments challenges summary model_version prompt_version created_at "
+                        + "analysis_state schema_version source_at input_complete coping_strategies goals evidence_quality lease_id lease_until failure_code",
                 "consent_events: id user_id consent_type policy_version granted created_at",
                 "conversations: id user_id title status created_at updated_at",
                 "messages: id conversation_id sender content created_at",
@@ -418,7 +419,7 @@ class DatabaseSchemaTest {
     @Test
     void validatesFlywayHistoryAfterApplicationRestarts() throws SQLException {
         String history = "SELECT version || ':' || success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank";
-        assertThat(query(String.class, history)).containsExactly("1:true");
+        assertThat(query(String.class, history)).containsExactly("1:true", "2:true");
         Long originalTable = value(Long.class, "SELECT 'users'::regclass::oid::bigint");
 
         try (var restarted = new SpringApplicationBuilder(MindReflectApplication.class)
@@ -429,7 +430,7 @@ class DatabaseSchemaTest {
                         "--spring.datasource.password=" + postgres.getPassword())) {
             assertThat(restarted.getBean(Flyway.class).validateWithResult().validationSuccessful).isTrue();
         }
-        assertThat(query(String.class, history)).containsExactly("1:true");
+        assertThat(query(String.class, history)).containsExactly("1:true", "2:true");
         assertThat(value(Long.class, "SELECT 'users'::regclass::oid::bigint")).isEqualTo(originalTable);
     }
 
@@ -445,7 +446,7 @@ class DatabaseSchemaTest {
                 .cleanDisabled(true)
                 .load();
 
-        assertThat(privateSchema.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(privateSchema.migrate().migrationsExecuted).isEqualTo(2);
         assertThat(privateSchema.validateWithResult().validationSuccessful).isTrue();
         assertThat(privateSchema.migrate().migrationsExecuted).isZero();
         assertThat(value(Long.class, """

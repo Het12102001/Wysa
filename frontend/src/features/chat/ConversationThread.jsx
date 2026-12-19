@@ -3,6 +3,7 @@ import { Archive, ArchiveRestore, ArrowUp, Pencil, Send, Sprout, Trash2 } from '
 import { Link } from 'react-router-dom'
 
 import ConversationDialog from './ConversationDialog.jsx'
+import ConversationInsight from './ConversationInsight.jsx'
 
 const starters = [
   'I want to reflect on my day.',
@@ -23,6 +24,7 @@ export default function ConversationThread({ id, api, permission, drafts, onPerm
   const [conversation, setConversation] = useState(null)
   const [history, setHistory] = useState({ items: [], nextCursor: null })
   const [revision, setRevision] = useState(0)
+  const [analysisVersion, setAnalysisVersion] = useState(0)
   const [status, setStatus] = useState('loading')
   const [draft, setDraft] = useState(() => drafts.get(id)?.content ?? '')
   const [pending, setPending] = useState(false)
@@ -125,6 +127,7 @@ export default function ConversationThread({ id, api, permission, drafts, onPerm
       setDraft('')
       if (drafts.get(id)?.content === content && drafts.get(id)?.attempt?.key === key) drafts.delete(id)
       currentAttempt.current = null
+      setAnalysisVersion((version) => version + 1)
       onChanged()
       // Refresh metadata after the first turn may have generated a title.
       void api.get(id).then(setConversation).catch(() => {})
@@ -215,6 +218,7 @@ export default function ConversationThread({ id, api, permission, drafts, onPerm
             </li>
           ))}
         </ol>
+        <ConversationInsight api={api} id={id} version={analysisVersion} />
         {pending && <p role="status" className="chat-pending">MindReflect AI is preparing a reply…</p>}
       </div>
       <form className="chat-composer" onSubmit={send} aria-busy={pending}>

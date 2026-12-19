@@ -25,6 +25,10 @@ server:
   forward-headers-strategy: none
 
 app:
+  analysis:
+    min-words: ${ANALYSIS_MIN_WORDS:12}
+    max-messages: ${ANALYSIS_MAX_MESSAGES:24}
+    max-input-bytes: ${ANALYSIS_MAX_INPUT_BYTES:12000}
   chat:
     api-key: ${GROQ_API_KEY:}
     base-url: ${GROQ_BASE_URL:https://api.groq.com/openai/v1}

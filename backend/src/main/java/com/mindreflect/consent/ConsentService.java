@@ -111,6 +111,18 @@ public class ConsentService {
         require(allowsConversationAnalysis(userId));
     }
 
+    public AnalysisAuthorization analysisAuthorization(UUID userId) {
+        Map<ConsentType, ConsentEvent> current = latest(userId);
+        if (!allowed(toStatus(current), CONVERSATION_ANALYSIS)) {
+            return null;
+        }
+        return new AnalysisAuthorization(current.get(PRIVACY_POLICY).createdAt(), current.get(AI_PROCESSING).createdAt(),
+                current.get(CONVERSATION_ANALYSIS).createdAt());
+    }
+
+    public record AnalysisAuthorization(Instant privacyAcknowledgement, Instant aiPermission, Instant analysisPermission) {
+    }
+
     public void requireReportGeneration(UUID userId) {
         require(allowsReportGeneration(userId));
     }
