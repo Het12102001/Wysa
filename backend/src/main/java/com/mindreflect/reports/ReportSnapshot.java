@@ -3,9 +3,11 @@ package com.mindreflect.reports;
 import java.math.BigDecimal;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.mindreflect.moods.MoodSummaryResponse;
 
-record WeeklySnapshot(MoodSummaryResponse mood, Activity activity, Coverage coverage, Comparison comparison, List<Evidence> evidence) {
+record ReportSnapshot(MoodSummaryResponse mood, Activity activity, Coverage coverage, Comparison comparison, List<Evidence> evidence,
+                      @JsonInclude(JsonInclude.Include.NON_NULL) MonthlyMetrics month) {
     record Activity(long conversations, long messages, int activeDays) { }
     record Coverage(int moodDays, long availableInsights, long conversationsWithoutInsights, boolean incompleteInsights,
                     boolean qualitativeAvailable, boolean includesConversationActivity) { }
@@ -16,5 +18,5 @@ record WeeklySnapshot(MoodSummaryResponse mood, Activity activity, Coverage cove
         @Override public String toString() { return "Evidence[redacted]"; }
     }
 
-    @Override public String toString() { return "WeeklySnapshot[redacted]"; }
+    @Override public String toString() { return "ReportSnapshot[redacted]"; }
 }

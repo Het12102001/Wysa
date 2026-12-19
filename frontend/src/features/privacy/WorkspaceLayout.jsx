@@ -1,10 +1,11 @@
 import { Brand } from '../auth/AuthLayout.jsx'
+import NotificationBell from '../notifications/NotificationBell.jsx'
 import './workspace.css'
 
-export default function WorkspaceLayout({ children }) {
+export default function WorkspaceLayout({ children, notifications = false }) {
   return (
     <div className="mx-auto min-h-svh w-full max-w-[88rem] px-6 sm:px-12 lg:px-16">
-      <Brand />
+      {notifications ? <div className="notification-header"><Brand /><NotificationBell /></div> : <Brand />}
       <main className="workspace-layout">{children}</main>
     </div>
   )

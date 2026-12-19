@@ -62,6 +62,20 @@ class SecurityConfig {
     private static final String WEEKLY_RETRY = WEEKLY_DETAIL + "/retry";
     private static final String WEEKLY_FEEDBACK = WEEKLY_DETAIL + "/feedback";
     private static final String WEEKLY_EVENTS = WEEKLY_DETAIL + "/events";
+    private static final String MONTHLY = "/api/v1/reports/monthly";
+    private static final String MONTHLY_AVAILABILITY = MONTHLY + "/availability";
+    private static final String MONTHLY_GENERATE = MONTHLY + "/generate";
+    private static final String MONTHLY_DETAIL = MONTHLY + "/{id}";
+    private static final String MONTHLY_RETRY = MONTHLY_DETAIL + "/retry";
+    private static final String MONTHLY_FEEDBACK = MONTHLY_DETAIL + "/feedback";
+    private static final String MONTHLY_EVENTS = MONTHLY_DETAIL + "/events";
+    private static final String NOTIFICATIONS = "/api/v1/notifications";
+    private static final String NOTIFICATION_COUNT = NOTIFICATIONS + "/unread-count";
+    private static final String NOTIFICATION_READ = NOTIFICATIONS + "/{id}/read";
+    private static final String NOTIFICATION_READ_ALL = NOTIFICATIONS + "/read-all";
+    private static final String NOTIFICATION_OPEN = NOTIFICATIONS + "/{id}/open";
+    private static final String NOTIFICATION_ATTRIBUTED = NOTIFICATIONS + "/{id}/report-opened";
+    private static final String NOTIFICATION_PREFERENCES = NOTIFICATIONS + "/preferences";
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -81,6 +95,7 @@ class SecurityConfig {
                 patterns.matcher(HttpMethod.DELETE, CURRENT_USER),
                 patterns.matcher(HttpMethod.GET, PREFERENCES),
                 patterns.matcher(HttpMethod.PUT, PREFERENCES),
+                patterns.matcher(HttpMethod.PATCH, PREFERENCES),
                 patterns.matcher(HttpMethod.GET, CONSENTS),
                 patterns.matcher(HttpMethod.POST, CONSENTS),
                 patterns.matcher(HttpMethod.GET, CONVERSATIONS),
@@ -103,7 +118,22 @@ class SecurityConfig {
                 patterns.matcher(HttpMethod.GET, WEEKLY_DETAIL),
                 patterns.matcher(HttpMethod.POST, WEEKLY_RETRY),
                 patterns.matcher(HttpMethod.PUT, WEEKLY_FEEDBACK),
-                patterns.matcher(HttpMethod.POST, WEEKLY_EVENTS));
+                patterns.matcher(HttpMethod.POST, WEEKLY_EVENTS),
+                patterns.matcher(HttpMethod.GET, MONTHLY),
+                patterns.matcher(HttpMethod.GET, MONTHLY_AVAILABILITY),
+                patterns.matcher(HttpMethod.POST, MONTHLY_GENERATE),
+                patterns.matcher(HttpMethod.GET, MONTHLY_DETAIL),
+                patterns.matcher(HttpMethod.POST, MONTHLY_RETRY),
+                patterns.matcher(HttpMethod.PUT, MONTHLY_FEEDBACK),
+                patterns.matcher(HttpMethod.POST, MONTHLY_EVENTS),
+                patterns.matcher(HttpMethod.GET, NOTIFICATIONS),
+                patterns.matcher(HttpMethod.GET, NOTIFICATION_COUNT),
+                patterns.matcher(HttpMethod.PATCH, NOTIFICATION_READ),
+                patterns.matcher(HttpMethod.PATCH, NOTIFICATION_READ_ALL),
+                patterns.matcher(HttpMethod.POST, NOTIFICATION_OPEN),
+                patterns.matcher(HttpMethod.POST, NOTIFICATION_ATTRIBUTED),
+                patterns.matcher(HttpMethod.GET, NOTIFICATION_PREFERENCES),
+                patterns.matcher(HttpMethod.PUT, NOTIFICATION_PREFERENCES));
 
         return http
                 .cors(cors -> cors.configurationSource(corsSource(origins)))
@@ -156,7 +186,7 @@ class SecurityConfig {
         var source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration(HEALTH_PATH, corsPolicy(origins, false, HttpMethod.GET));
         source.registerCorsConfiguration(CURRENT_USER, corsPolicy(origins, true, HttpMethod.GET, HttpMethod.DELETE));
-        source.registerCorsConfiguration(PREFERENCES, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PUT));
+        source.registerCorsConfiguration(PREFERENCES, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PUT, HttpMethod.PATCH));
         source.registerCorsConfiguration(CONSENTS, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
         source.registerCorsConfiguration(REGISTER_PATH, corsPolicy(origins, false, HttpMethod.POST));
         source.registerCorsConfiguration(CONVERSATIONS, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
@@ -174,6 +204,20 @@ class SecurityConfig {
         source.registerCorsConfiguration(WEEKLY_RETRY, corsPolicy(origins, false, HttpMethod.POST));
         source.registerCorsConfiguration(WEEKLY_FEEDBACK, corsPolicy(origins, false, HttpMethod.PUT));
         source.registerCorsConfiguration(WEEKLY_EVENTS, corsPolicy(origins, false, HttpMethod.POST));
+        source.registerCorsConfiguration(MONTHLY, corsPolicy(origins, false, HttpMethod.GET));
+        source.registerCorsConfiguration(MONTHLY_AVAILABILITY, corsPolicy(origins, false, HttpMethod.GET));
+        source.registerCorsConfiguration(MONTHLY_GENERATE, corsPolicy(origins, false, HttpMethod.POST));
+        source.registerCorsConfiguration(MONTHLY_DETAIL, corsPolicy(origins, false, HttpMethod.GET));
+        source.registerCorsConfiguration(MONTHLY_RETRY, corsPolicy(origins, false, HttpMethod.POST));
+        source.registerCorsConfiguration(MONTHLY_FEEDBACK, corsPolicy(origins, false, HttpMethod.PUT));
+        source.registerCorsConfiguration(MONTHLY_EVENTS, corsPolicy(origins, false, HttpMethod.POST));
+        source.registerCorsConfiguration(NOTIFICATIONS, corsPolicy(origins, false, HttpMethod.GET));
+        source.registerCorsConfiguration(NOTIFICATION_COUNT, corsPolicy(origins, false, HttpMethod.GET));
+        source.registerCorsConfiguration(NOTIFICATION_READ, corsPolicy(origins, false, HttpMethod.PATCH));
+        source.registerCorsConfiguration(NOTIFICATION_READ_ALL, corsPolicy(origins, false, HttpMethod.PATCH));
+        source.registerCorsConfiguration(NOTIFICATION_OPEN, corsPolicy(origins, false, HttpMethod.POST));
+        source.registerCorsConfiguration(NOTIFICATION_ATTRIBUTED, corsPolicy(origins, false, HttpMethod.POST));
+        source.registerCorsConfiguration(NOTIFICATION_PREFERENCES, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PUT));
         for (String path : SESSION_PATHS) {
             source.registerCorsConfiguration(path, corsPolicy(origins, true, HttpMethod.POST));
         }

@@ -25,6 +25,14 @@ server:
   forward-headers-strategy: none
 
 app:
+  notifications:
+    scheduler-enabled: ${NOTIFICATION_SCHEDULER_ENABLED:true}
+    scan-interval: ${NOTIFICATION_SCAN_INTERVAL:PT1M}
+    email-mode: ${NOTIFICATION_EMAIL_MODE:disabled}
+    email-key: ${NOTIFICATION_EMAIL_API_KEY:}
+    email-from: ${NOTIFICATION_EMAIL_FROM:}
+    mock-endpoint: ${NOTIFICATION_MOCK_ENDPOINT:}
+    public-origin: ${NOTIFICATION_PUBLIC_ORIGIN:}
   analysis:
     min-words: ${ANALYSIS_MIN_WORDS:12}
     max-messages: ${ANALYSIS_MAX_MESSAGES:24}

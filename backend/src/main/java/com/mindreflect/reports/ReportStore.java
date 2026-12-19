@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.mindreflect.consent.ConsentService;
-import com.mindreflect.consent.ConsentService.WeeklyAuthorization;
+import com.mindreflect.consent.ConsentService.ReportAuthorization;
 import com.mindreflect.preferences.PreferencesService;
 import com.mindreflect.users.User;
 import com.mindreflect.users.UserRepository;
@@ -19,23 +19,22 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
-import static com.mindreflect.reports.WeeklyReportView.Status.*;
+import static com.mindreflect.reports.ReportView.Status.*;
 
 @Service
-class WeeklyReportStore {
-    private static final String TYPE = "WEEKLY";
-    private final WeeklyReportRepository reports;
-    private final WeeklyFeedbackRepository feedback;
+class ReportStore {
+    private final ReportRepository reports;
+    private final ReportFeedbackRepository feedback;
     private final UserRepository users;
     private final ConsentService consent;
     private final PreferencesService preferences;
-    private final WeeklyAggregation aggregation;
-    private final WeeklyReportCapacity capacity;
+    private final ReportAggregation aggregation;
+    private final ReportCapacity capacity;
     private final Clock clock;
     private final ObjectMapper json;
 
-    WeeklyReportStore(WeeklyReportRepository reports, WeeklyFeedbackRepository feedback, UserRepository users,
-            ConsentService consent, PreferencesService preferences, WeeklyAggregation aggregation, WeeklyReportCapacity capacity,
+    ReportStore(ReportRepository reports, ReportFeedbackRepository feedback, UserRepository users,
+            ConsentService consent, PreferencesService preferences, ReportAggregation aggregation, ReportCapacity capacity,
             Clock clock, ObjectMapper json) {
         this.reports = reports;
         this.feedback = feedback;
@@ -49,94 +48,90 @@ class WeeklyReportStore {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    WeeklyReportView availability(UUID owner) {
-        var latest = latest(owner);
-        var permission = consent.weeklyAuthorization(owner);
-        if (permission == null) return WeeklyReportView.available(latest, CONSENT_REQUIRED);
-        return reports.findByOwnerAndTypeAndStartAndSchemaVersion(owner, TYPE, latest.start(), WeeklyReport.SCHEMA_VERSION)
+    ReportView availability(UUID owner, ReportCadence cadence, LocalDate start) {
+        var latest = select(owner, cadence, start);
+        var permission = consent.reportAuthorization(owner);
+        if (permission == null) return ReportView.available(latest, CONSENT_REQUIRED);
+        return reports.findByOwnerAndTypeAndStartAndSchemaVersion(owner, cadence.name(), latest.start(), Report.SCHEMA_VERSION)
                 .map(row -> view(row, permission, false, null))
-                .orElseGet(() -> WeeklyReportView.available(latest,
+                .orElseGet(() -> ReportView.available(latest,
                         aggregation.eligible(owner, latest, permission.allowsInsights()) ? NOT_GENERATED : INSUFFICIENT_DATA));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    History history(UUID owner, int page, int size) {
+    History history(UUID owner, ReportCadence cadence, int page, int size) {
         var permission = requirePrivacy(owner);
         if (page < 0 || size < 1 || size > 30 || (long) page * size > Integer.MAX_VALUE) {
             throw new ApiRequestException(400, "INVALID_PAGINATION", "Choose a valid report page.");
         }
-        var items = reports.findByOwnerAndTypeAndSchemaVersion(owner, TYPE, WeeklyReport.SCHEMA_VERSION,
+        var items = reports.findByOwnerAndTypeAndSchemaVersion(owner, cadence.name(), Report.SCHEMA_VERSION,
                 PageRequest.of(page, size, Sort.by(Sort.Order.desc("start"), Sort.Order.desc("id"))));
         return new History(items.stream().map(row -> view(row, permission, false, null)).toList(),
                 page, size, items.getTotalElements(), items.hasNext());
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    WeeklyReportView detail(UUID owner, UUID id) {
-        var row = owned(owner, id);
+    ReportView detail(UUID owner, ReportCadence cadence, UUID id) {
+        var row = owned(owner, cadence, id);
         var permission = requirePrivacy(owner);
-        var saved = feedback.findByReportIdAndOwnerId(id, owner).map(WeeklyFeedback::view).orElse(null);
+        var saved = feedback.findByReportIdAndOwnerId(id, owner).map(ReportFeedback::view).orElse(null);
         return view(row, permission, true, saved);
     }
 
     @Transactional
-    Submission generate(UUID owner, LocalDate weekStart) {
+    Submission generate(UUID owner, ReportCadence cadence, LocalDate start) {
         lock(owner);
         var permission = requirePrivacy(owner);
-        var latest = latest(owner);
-        var requested = weekStart == null ? latest : ReportPeriod.week(weekStart, latest.timezone());
-        if (requested.start().isAfter(latest.start()) || requested.start().isBefore(latest.start().minusWeeks(7))) {
-            throw new ApiRequestException(400, "INVALID_REPORT_WEEK", "Choose one of the eight most recently completed weeks.");
-        }
-        var row = reports.findByOwnerAndTypeAndStartAndSchemaVersion(owner, TYPE, requested.start(), WeeklyReport.SCHEMA_VERSION)
-                .orElseGet(() -> new WeeklyReport(owner, requested));
+        var requested = select(owner, cadence, start);
+        var row = reports.findByOwnerAndTypeAndStartAndSchemaVersion(owner, cadence.name(), requested.start(), Report.SCHEMA_VERSION)
+                .orElseGet(() -> new Report(owner, cadence, requested));
         return claim(owner, row, permission, false);
     }
 
     @Transactional
-    Submission retry(UUID owner, UUID id) {
+    Submission retry(UUID owner, ReportCadence cadence, UUID id) {
         lock(owner);
-        var row = owned(owner, id);
+        var row = owned(owner, cadence, id);
         return claim(owner, row, requirePrivacy(owner), true);
     }
 
-    private Submission claim(UUID owner, WeeklyReport row, WeeklyAuthorization permission, boolean retry) {
+    private Submission claim(UUID owner, Report row, ReportAuthorization permission, boolean retry) {
         var now = clock.instant();
         if (!row.mayShow(permission.allowsInsights())) row.stale();
         if (row.active(now) || !row.canStart(retry, now)) return new Submission(view(row, permission, false, null), null);
         if (row.retryAt() != null && row.retryAt().isAfter(now)) {
-            throw new ApiRequestException(429, "WEEKLY_RETRY_LATER", "Wait a moment before retrying the report.",
+            throw new ApiRequestException(429, row.cadence().name() + "_RETRY_LATER", "Wait a moment before retrying the report.",
                     Duration.between(now, row.retryAt()).toSeconds() + 1);
         }
         if (!aggregation.eligible(owner, row.period(), permission.allowsInsights())) {
-            return new Submission(WeeklyReportView.available(row.period(), INSUFFICIENT_DATA), null);
+            return new Submission(ReportView.available(row.period(), INSUFFICIENT_DATA), null);
         }
-        capacity.admit(owner);
+        capacity.admit(owner, row.cadence());
         if (row.id() != null && row.record(STALE)) feedback.deleteByReportIdAndOwnerId(row.id(), owner);
         UUID token = row.claim(permission.allowsInsights(), now);
         reports.saveAndFlush(row);
-        return new Submission(view(row, permission, false, null), new Job(owner, row.id(), token, row.period(), permission));
+        return new Submission(view(row, permission, false, null), new Job(owner, row.id(), token, row.cadence(), row.period(), permission));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    WeeklyAggregation.Sources prepare(Job job) {
+    ReportAggregation.Sources prepare(Job job) {
         if (!authorized(job) || !holds(job)) return null;
-        return aggregation.collect(job.owner(), job.period(), job.permission().allowsInsights());
+        return aggregation.collect(job.owner(), job.cadence(), job.period(), job.permission().allowsInsights());
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    boolean mayDispatch(Job job, WeeklyAggregation.Sources from) {
+    boolean mayDispatch(Job job, ReportAggregation.Sources from) {
         return authorized(job) && holds(job)
-                && from.fingerprint().equals(aggregation.collect(job.owner(), job.period(), true).fingerprint());
+                && from.fingerprint().equals(aggregation.collect(job.owner(), job.cadence(), job.period(), true).fingerprint());
     }
 
     @Transactional
-    boolean finish(Job job, WeeklyAggregation.Sources prepared, WeeklyNarrative narrative, String reason, String model) {
+    boolean finish(Job job, ReportAggregation.Sources prepared, ReportNarrative narrative, String reason, String model) {
         if (!lockIfActive(job.owner())) return false;
-        var row = find(job.owner(), job.id());
+        var row = find(job.owner(), job.cadence(), job.id());
         if (row == null || !row.holds(job.token(), clock.instant())) return false;
         if (!authorized(job) || !prepared.eligible()
-                || !prepared.fingerprint().equals(aggregation.collect(job.owner(), job.period(), job.permission().allowsInsights()).fingerprint())) {
+                || !prepared.fingerprint().equals(aggregation.collect(job.owner(), job.cadence(), job.period(), job.permission().allowsInsights()).fingerprint())) {
             row.stale();
             return false;
         }
@@ -147,38 +142,41 @@ class WeeklyReportStore {
     @Transactional
     void discard(Job job) {
         if (!lockIfActive(job.owner())) return;
-        var row = find(job.owner(), job.id());
+        var row = find(job.owner(), job.cadence(), job.id());
         if (row != null && row.holds(job.token(), clock.instant())) row.stale();
     }
 
     @Transactional
     void fail(Job job, String reason) {
         if (!lockIfActive(job.owner())) return;
-        var row = find(job.owner(), job.id());
+        var row = find(job.owner(), job.cadence(), job.id());
         if (row == null || !row.holds(job.token(), clock.instant())) return;
         if (authorized(job)) row.fail(reason, clock.instant());
         else row.stale();
     }
 
     @Transactional
-    WeeklyFeedback.Request submitFeedback(UUID owner, UUID id, WeeklyFeedback.Request request) {
+    FeedbackResult submitFeedback(UUID owner, ReportCadence cadence, UUID id, ReportFeedback.Request request) {
         lock(owner);
-        readable(owner, id);
+        readable(owner, cadence, id);
         var saved = feedback.findByReportIdAndOwnerId(id, owner);
-        var item = saved.orElseGet(() -> new WeeklyFeedback(owner, id));
+        var item = saved.orElseGet(() -> new ReportFeedback(owner, id));
         item.update(request);
         feedback.saveAndFlush(item);
-        return item.view();
+        return new FeedbackResult(item.view(), saved.isPresent());
     }
 
     @Transactional
-    String event(UUID owner, UUID id, WeeklyReportEvents.Event event) {
+    String event(UUID owner, ReportCadence cadence, UUID id, ReportEvents.Event event) {
         lock(owner);
-        return readable(owner, id).mark(event, clock.instant());
+        if (event == ReportEvents.Event.COMPARISON_VIEWED && cadence != ReportCadence.MONTHLY) {
+            throw new ApiRequestException(400, "INVALID_REPORT_EVENT", "This report event is available for monthly reports.");
+        }
+        return readable(owner, cadence, id).mark(event, clock.instant());
     }
 
-    private WeeklyReport readable(UUID owner, UUID id) {
-        var row = owned(owner, id);
+    private Report readable(UUID owner, ReportCadence cadence, UUID id) {
+        var row = owned(owner, cadence, id);
         if (!row.mayShow(requirePrivacy(owner).allowsInsights()) || !row.readable()) {
             throw new ApiRequestException(409, "REPORT_NOT_AVAILABLE", "This report is no longer available.");
         }
@@ -186,29 +184,31 @@ class WeeklyReportStore {
     }
 
     private boolean authorized(Job job) {
-        return job.permission().equals(consent.weeklyAuthorization(job.owner()))
+        return job.permission().equals(consent.reportAuthorization(job.owner()))
                 && users.findByIdAndActiveTrue(job.owner()).isPresent();
     }
 
     private boolean holds(Job job) {
-        var row = find(job.owner(), job.id());
+        var row = find(job.owner(), job.cadence(), job.id());
         return row != null && row.holds(job.token(), clock.instant());
     }
 
-    private ReportPeriod latest(UUID owner) { return ReportPeriod.latest(clock, preferences.get(owner).timezone()); }
-
-    private WeeklyReport find(UUID owner, UUID id) {
-        return reports.findByOwnerAndTypeAndIdAndSchemaVersion(owner, TYPE, id, WeeklyReport.SCHEMA_VERSION).orElse(null);
+    private ReportPeriod select(UUID owner, ReportCadence cadence, LocalDate start) {
+        return cadence.select(clock, preferences.get(owner).timezone(), start);
     }
 
-    private WeeklyReport owned(UUID owner, UUID id) {
-        var row = find(owner, id);
-        if (row == null) throw new ApiRequestException(404, "WEEKLY_REPORT_NOT_FOUND", "Weekly report not found.");
+    private Report find(UUID owner, ReportCadence cadence, UUID id) {
+        return reports.findByOwnerAndTypeAndIdAndSchemaVersion(owner, cadence.name(), id, Report.SCHEMA_VERSION).orElse(null);
+    }
+
+    private Report owned(UUID owner, ReportCadence cadence, UUID id) {
+        var row = find(owner, cadence, id);
+        if (row == null) throw new ApiRequestException(404, cadence.name() + "_REPORT_NOT_FOUND", "Wellness report not found.");
         return row;
     }
 
-    private WeeklyAuthorization requirePrivacy(UUID owner) {
-        var permission = consent.weeklyAuthorization(owner);
+    private ReportAuthorization requirePrivacy(UUID owner) {
+        var permission = consent.reportAuthorization(owner);
         if (permission == null) throw new ApiRequestException(403, "REPORT_PRIVACY_REQUIRED", "Acknowledge the current privacy notice first.");
         return permission;
     }
@@ -219,13 +219,14 @@ class WeeklyReportStore {
         if (!lockIfActive(owner)) throw ApiRequestException.authenticationRequired();
     }
 
-    private WeeklyReportView view(WeeklyReport row, WeeklyAuthorization permission, boolean detail, WeeklyFeedback.Request value) {
+    private ReportView view(Report row, ReportAuthorization permission, boolean detail, ReportFeedback.Request value) {
         return row.mayShow(permission.allowsInsights()) ? row.view(clock.instant(), detail, json, value) : row.hidden();
     }
 
-    record History(List<WeeklyReportView> items, int page, int size, long totalElements, boolean hasNext) { }
-    record Submission(WeeklyReportView view, Job job) { }
-    record Job(UUID owner, UUID id, UUID token, ReportPeriod period, WeeklyAuthorization permission) {
+    record FeedbackResult(ReportFeedback.Request value, boolean updated) { }
+    record History(List<ReportView> items, int page, int size, long totalElements, boolean hasNext) { }
+    record Submission(ReportView view, Job job) { }
+    record Job(UUID owner, UUID id, UUID token, ReportCadence cadence, ReportPeriod period, ReportAuthorization permission) {
         @Override public String toString() { return "WeeklyReportJob[redacted]"; }
     }
 }

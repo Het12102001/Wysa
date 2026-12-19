@@ -1,8 +1,10 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './AuthProvider.jsx'
+import { notificationReturn } from '../notifications/notificationApi.js'
 
 export default function ProtectedRoute({ children }) {
   const { status, refresh } = useAuth()
+  const { pathname, search, hash } = useLocation()
 
   if (status === 'checking') {
     return <p role="status" className="mx-auto max-w-lg p-8">Checking your session…</p>
@@ -19,5 +21,6 @@ export default function ProtectedRoute({ children }) {
       </main>
     )
   }
-  return status === 'authenticated' ? children : <Navigate to="/login" replace />
+  const resume = notificationReturn(pathname, search, hash)
+  return status === 'authenticated' ? children : <Navigate to="/login" replace state={resume ? { resume } : undefined} />
 }

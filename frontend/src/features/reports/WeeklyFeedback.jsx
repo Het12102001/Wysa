@@ -10,7 +10,7 @@ const reasons = {
   OTHER: 'Other',
 }
 
-export default function WeeklyFeedback({ api, report }) {
+export default function WeeklyFeedback({ api, report, relevantLabel = reasons.RELEVANT }) {
   const [helpful, setHelpful] = useState(report.feedback?.helpful ?? null)
   const [reason, setReason] = useState(report.feedback?.reason ?? '')
   const [saved, setSaved] = useState(Boolean(report.feedback))
@@ -48,7 +48,7 @@ export default function WeeklyFeedback({ api, report }) {
         <label className="block mt-3" htmlFor="weekly-reason">Reason (optional)</label>
         <select id="weekly-reason" value={reason} disabled={saving} onChange={(event) => setReason(event.target.value)}>
           <option value="">Choose a reason</option>
-          {Object.entries(reasons).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+          {Object.entries(reasons).map(([value, text]) => <option key={value} value={value}>{value === 'RELEVANT' ? relevantLabel : text}</option>)}
         </select>
         <button className="weekly-btn mt-3" type="submit" disabled={saving || helpful == null}>
           {saved ? 'Update feedback' : 'Send feedback'}

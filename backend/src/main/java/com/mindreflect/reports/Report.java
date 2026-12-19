@@ -10,11 +10,11 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import tools.jackson.databind.ObjectMapper;
 
-import static com.mindreflect.reports.WeeklyReportView.Status.*;
+import static com.mindreflect.reports.ReportView.Status.*;
 
 @Entity
 @Table(name = "reports")
-class WeeklyReport {
+class Report {
     static final short SCHEMA_VERSION = 1;
     static final int ATTEMPT_LIMIT = 3;
     private static final Duration LEASE = Duration.ofMinutes(8);
@@ -24,7 +24,7 @@ class WeeklyReport {
     @Column(name = "user_id", nullable = false, updatable = false)
     private UUID owner;
     @Column(name = "report_type", nullable = false, updatable = false, length = 20)
-    private String type = "WEEKLY";
+    private String type;
     @Column(name = "period_start", nullable = false, updatable = false)
     private LocalDate start;
     @Column(name = "period_end", nullable = false, updatable = false)
@@ -36,7 +36,7 @@ class WeeklyReport {
     @Column(columnDefinition = "text")
     private String summary;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 30)
-    private WeeklyReportView.Status status = PENDING;
+    private ReportView.Status status = PENDING;
     @JdbcTypeCode(SqlTypes.JSON) @Column(name = "statistics")
     private String statistics = "{}";
     @JdbcTypeCode(SqlTypes.JSON)
@@ -71,17 +71,21 @@ class WeeklyReport {
     private Instant engagedAt;
     @Column(name = "returned_at")
     private Instant returnedAt;
+    @Column(name = "comparison_viewed_at")
+    private Instant comparisonViewedAt;
 
-    protected WeeklyReport() { }
+    protected Report() { }
 
-    WeeklyReport(UUID owner, ReportPeriod period) {
+    Report(UUID owner, ReportCadence cadence, ReportPeriod period) {
         this.owner = owner;
+        type = cadence.name();
         start = period.start();
         end = period.end();
         timezone = period.timezone();
     }
 
     UUID id() { return id; }
+    ReportCadence cadence() { return ReportCadence.valueOf(type); }
     ReportPeriod period() { return new ReportPeriod(start, end, timezone); }
 
     boolean mayShow(boolean insightsAllowed) {
@@ -119,9 +123,9 @@ class WeeklyReport {
         return token;
     }
 
-    void save(WeeklyAggregation.Sources source, WeeklyNarrative result, String outcome, String modelName, Instant now,
+    void save(ReportAggregation.Sources source, ReportNarrative result, String outcome, String modelName, Instant now,
             ObjectMapper json) {
-        title = "Your weekly reflection";
+        title = "Your " + cadence().label() + " reflection";
         generatedAt = now;
         fingerprint = source.fingerprint();
         sourceConversations = json.writeValueAsString(source.conversations());
@@ -129,7 +133,7 @@ class WeeklyReport {
         narrative = result == null ? null : json.writeValueAsString(result.details());
         summary = result == null ? null : result.overview();
         model = modelName;
-        promptVersion = modelName == null ? null : WeeklyNarrativeService.PROMPT_VERSION;
+        promptVersion = modelName == null ? null : cadence().promptVersion();
         status = result == null ? PARTIAL : COMPLETED;
         reason = outcome;
         retryAt = (result == null && modelName != null)
@@ -166,37 +170,42 @@ class WeeklyReport {
         return status == COMPLETED || status == PARTIAL || (status == PROCESSING && generatedAt != null && !statistics.equals("{}"));
     }
 
-    boolean record(WeeklyReportView.Status expected) { return status == expected; }
+    boolean record(ReportView.Status expected) { return status == expected; }
 
-    String mark(WeeklyReportEvents.Event event, Instant now) {
-        if (event == WeeklyReportEvents.Event.OPENED) {
+    boolean wasOpened() { return openedAt != null; }
+
+    String mark(ReportEvents.Event event, Instant now) {
+        if (event == ReportEvents.Event.OPENED) {
             if (openedAt == null) {
                 openedAt = now;
-                return "weekly_report_opened";
+                return cadence().event("opened");
             }
             if (returnedAt == null && !now.isBefore(openedAt.plus(Duration.ofMinutes(30)))) {
                 returnedAt = now;
-                return "weekly_report_returned_to";
+                return cadence().event("returned_to");
             }
-        } else if (engagedAt == null) {
+        } else if (event == ReportEvents.Event.ENGAGED && engagedAt == null) {
             if (openedAt == null) openedAt = now;
             engagedAt = now;
-            return "weekly_report_engaged";
+            return cadence().event("engaged");
+        } else if (event == ReportEvents.Event.COMPARISON_VIEWED && comparisonViewedAt == null) {
+            comparisonViewedAt = now;
+            return cadence().event("comparison_viewed");
         }
         return null;
     }
 
-    WeeklyReportView view(Instant now, boolean detail, ObjectMapper json, WeeklyFeedback.Request feedback) {
+    ReportView view(Instant now, boolean detail, ObjectMapper json, ReportFeedback.Request feedback) {
         var effective = status == PROCESSING && !active(now) ? (readable() ? PARTIAL : FAILED) : status;
         String displayedReason = effective != status ? "INTERRUPTED" : reason;
         boolean show = detail && readable();
-        return new WeeklyReportView(id, period(), effective, displayedReason, generatedAt, canRetry(now), retryAt,
-                show ? json.readValue(statistics, WeeklySnapshot.class) : null,
-                show && narrative != null ? new WeeklyNarrative(summary, json.readValue(narrative, WeeklyNarrative.Details.class)) : null,
+        return new ReportView(id, period(), effective, displayedReason, generatedAt, canRetry(now), retryAt,
+                show ? json.readValue(statistics, ReportSnapshot.class) : null,
+                show && narrative != null ? new ReportNarrative(summary, json.readValue(narrative, ReportNarrative.Details.class)) : null,
                 show ? feedback : null);
     }
 
-    WeeklyReportView hidden() {
-        return new WeeklyReportView(id, period(), STALE, "PERMISSION_CHANGED", generatedAt, true, null, null, null, null);
+    ReportView hidden() {
+        return new ReportView(id, period(), STALE, "PERMISSION_CHANGED", generatedAt, true, null, null, null, null);
     }
 }

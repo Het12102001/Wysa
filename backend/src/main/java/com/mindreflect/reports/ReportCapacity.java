@@ -13,16 +13,16 @@ import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Component;
 
 @Component
-class WeeklyReportCapacity {
+class ReportCapacity {
     private final Clock clock;
     private long minute = Long.MIN_VALUE;
     private final Map<UUID, Integer> attempts = new HashMap<>();
     private final ThreadPoolExecutor executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
-            new ArrayBlockingQueue<>(1), Thread.ofPlatform().daemon().name("weekly-report-", 0).factory());
+            new ArrayBlockingQueue<>(1), Thread.ofPlatform().daemon().name("wellness-report-", 0).factory());
 
-    WeeklyReportCapacity(Clock clock) { this.clock = clock; }
+    ReportCapacity(Clock clock) { this.clock = clock; }
 
-    synchronized void admit(UUID owner) {
+    synchronized void admit(UUID owner, ReportCadence cadence) {
         long seconds = clock.instant().getEpochSecond();
         long bucket = Math.floorDiv(seconds, 60);
         if (bucket != minute) {
@@ -31,7 +31,7 @@ class WeeklyReportCapacity {
         }
         Integer count = attempts.get(owner);
         if ((count == null && attempts.size() >= 10000) || (count != null && count >= 4)) {
-            throw new ApiRequestException(429, "WEEKLY_RATE_LIMITED", "Too many report requests. Try again shortly.",
+            throw new ApiRequestException(429, cadence.name() + "_RATE_LIMITED", "Too many report requests. Try again shortly.",
                     60 - Math.floorMod(seconds, 60));
         }
         attempts.put(owner, count == null ? 1 : count + 1);

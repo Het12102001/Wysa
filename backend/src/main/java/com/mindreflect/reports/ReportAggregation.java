@@ -21,22 +21,24 @@ import com.mindreflect.insights.AnalysisQueryService;
 import com.mindreflect.insights.AnalysisView;
 import com.mindreflect.moods.MoodSummaryResponse;
 import com.mindreflect.moods.MoodSummaryService;
-import com.mindreflect.reports.WeeklySnapshot.*;
+import com.mindreflect.reports.ReportSnapshot.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
-class WeeklyAggregation {
-    static final int MIN_COMPARISON_DAYS = 3;
+class ReportAggregation {
     private static final int MAX_INSIGHTS = 40;
-    private static final int MAX_EVIDENCE = 28;
+    private static final int MAX_MONTH_INSIGHTS = 80;
+    private static final TypeReference<Map<String, Long>> WEEKLY_COUNTS = new TypeReference<>() { };
     private final MoodSummaryService moods;
     private final AnalysisQueryService insights;
     private final JdbcClient jdbc;
     private final ObjectMapper json;
 
-    WeeklyAggregation(MoodSummaryService moods, AnalysisQueryService insights, JdbcClient jdbc, ObjectMapper json) {
+    ReportAggregation(MoodSummaryService moods, AnalysisQueryService insights, JdbcClient jdbc, ObjectMapper json) {
         this.moods = moods;
         this.insights = insights;
         this.jdbc = jdbc;
@@ -47,27 +49,35 @@ class WeeklyAggregation {
         return mood(owner, period).recordedDays() > 0 || (allowInsights && activity(owner, period).messages() > 0);
     }
 
-    Sources collect(UUID owner, ReportPeriod period, boolean allowInsights) {
-        var previous = period.previous();
+    Sources collect(UUID owner, ReportCadence cadence, ReportPeriod period, boolean allowInsights) {
+        var previous = cadence.previous(period);
         var mood = mood(owner, period);
         var previousMood = mood(owner, previous);
         var currentActivity = allowInsights ? activity(owner, period) : ActivitySource.EMPTY;
         var previousActivity = allowInsights ? activity(owner, previous) : ActivitySource.EMPTY;
-        var scoped = allowInsights ? insights.scopedForReport(owner, period.lowerBound(), period.upperBound(), MAX_INSIGHTS)
-                : org.springframework.data.domain.Page.<AnalysisView>empty();
-        var evidence = collectEvidence(scoped.getContent());
+        boolean monthly = cadence == ReportCadence.MONTHLY;
+        var scoped = allowInsights ? insights.scopedForReport(owner, period.lowerBound(), period.upperBound(),
+                monthly ? MAX_MONTH_INSIGHTS : MAX_INSIGHTS) : Page.<AnalysisView>empty();
+        var previousInsights = monthly && allowInsights
+                ? insights.scopedForReport(owner, previous.lowerBound(), previous.upperBound(), MAX_MONTH_INSIGHTS)
+                : Page.<AnalysisView>empty();
+        var evidence = collectEvidence(scoped.getContent(), monthly ? 6 : 4);
         long available = scoped.getTotalElements();
-        BigDecimal difference = mood.recordedDays() >= MIN_COMPARISON_DAYS && previousMood.recordedDays() >= MIN_COMPARISON_DAYS
+        int minimum = cadence.comparisonMinimum();
+        BigDecimal difference = mood.recordedDays() >= minimum && previousMood.recordedDays() >= minimum
                 ? mood.averageMood().subtract(previousMood.averageMood()) : null;
         var coverage = new Coverage(mood.recordedDays(), available, Math.max(0, currentActivity.conversations() - available),
                 currentActivity.conversations() > available || available > scoped.getNumberOfElements(), !evidence.isEmpty(), allowInsights);
-        var snapshot = new WeeklySnapshot(mood, new Activity(currentActivity.conversations(), currentActivity.messages(),
-                activeDays(mood, currentActivity.days())), coverage, new Comparison(previousMood.recordedDays(),
-                previousMood.averageMood(), difference, MIN_COMPARISON_DAYS, activeDays(previousMood, previousActivity.days()),
-                previousActivity.conversations(), previousActivity.messages()), evidence);
-        var sourceIds = scoped.stream().map(AnalysisView::conversationId).toList();
+        var activity = new Activity(currentActivity.conversations(), currentActivity.messages(), activeDays(mood, currentActivity.days()));
+        var comparison = new Comparison(previousMood.recordedDays(), previousMood.averageMood(), difference, minimum,
+                activeDays(previousMood, previousActivity.days()), previousActivity.conversations(), previousActivity.messages());
+        var metrics = monthly ? MonthlyMetrics.calculate(period, mood, previousMood, currentActivity.days(),
+                currentActivity.weeklyConversations(), activity, comparison, scoped, previousInsights) : null;
+        var snapshot = new ReportSnapshot(mood, activity, coverage, comparison, evidence, metrics);
+        var contributing = java.util.stream.Stream.concat(scoped.stream(), previousInsights.stream()).toList();
+        var sourceIds = contributing.stream().map(AnalysisView::conversationId).distinct().toList();
         String fingerprint = fingerprint(snapshot, currentActivity.revision(), previousActivity.revision(),
-                scoped.stream().map(row -> row.conversationId() + "/" + row.analyzedAt()).toList(), previousMood);
+                contributing.stream().map(row -> row.conversationId() + "/" + row.analyzedAt()).toList(), previousMood);
         return new Sources(snapshot, sourceIds, fingerprint);
     }
 
@@ -85,6 +95,10 @@ class WeeklyAggregation {
                 )
                 SELECT count(*) AS messages, count(DISTINCT conversation_id) AS conversations,
                     string_agg(DISTINCT day::text, ',' ORDER BY day::text) AS days,
+                    (SELECT coalesce(jsonb_object_agg(monday, total), '{}'::JSONB)::text FROM (
+                        SELECT date_trunc('week', day::timestamp)::date::text AS monday, count(DISTINCT conversation_id) AS total
+                        FROM activity GROUP BY monday
+                    ) counts) AS weeks,
                     encode(sha256(convert_to(coalesce(string_agg(id::text, ',' ORDER BY id), ''), 'UTF8')), 'hex') AS revision
                 FROM activity
                 """).param("zone", period.timezone()).param("owner", owner)
@@ -93,7 +107,7 @@ class WeeklyAggregation {
                     String days = row.getString("days");
                     return new ActivitySource(row.getLong("conversations"), row.getLong("messages"),
                             days == null ? Set.of() : Set.copyOf(Arrays.stream(days.split(",")).map(LocalDate::parse).toList()),
-                            row.getString("revision"));
+                            row.getString("revision"), json.readValue(row.getString("weeks"), WEEKLY_COUNTS));
                 }).single();
     }
 
@@ -103,7 +117,7 @@ class WeeklyAggregation {
         return union.size();
     }
 
-    private List<Evidence> collectEvidence(List<AnalysisView> rows) {
+    private List<Evidence> collectEvidence(List<AnalysisView> rows, int limit) {
         var totals = new LinkedHashMap<Key, Count>();
         for (var row : rows) {
             var data = row.insight();
@@ -121,20 +135,24 @@ class WeeklyAggregation {
             totals.entrySet().stream().filter(entry -> entry.getKey().kind() == kind)
                     .sorted(Comparator.comparingInt((Map.Entry<Key, Count> entry) -> entry.getValue().total()).reversed()
                             .thenComparing(entry -> entry.getKey().normalized()))
-                    .limit(4).forEach(entry -> results.add(new Evidence("e" + (results.size() + 1), kind,
+                    .limit(limit).forEach(entry -> results.add(new Evidence("e" + (results.size() + 1), kind,
                             entry.getValue().display(), entry.getValue().total())));
         }
-        return results.stream().limit(MAX_EVIDENCE).toList();
+        return List.copyOf(results);
     }
 
     private void add(Map<Key, Count> totals, Set<Key> seen, Kind kind, List<String> labels) {
         for (String label : labels) {
-            var key = new Key(kind, label.strip().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").replaceFirst("[.!?,;:]+$", ""));
+            var key = new Key(kind, themeKey(label));
             if (seen.add(key)) {
                 totals.compute(key, (ignored, existing) -> existing == null ? new Count(label, 1)
                         : new Count(existing.display(), existing.total() + 1));
             }
         }
+    }
+
+    static String themeKey(String label) {
+        return label.strip().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").replaceFirst("[.!?,;:]+$", "");
     }
 
     private String fingerprint(Object... inputs) {
@@ -145,11 +163,12 @@ class WeeklyAggregation {
         }
     }
 
-    record Sources(WeeklySnapshot snapshot, List<UUID> conversations, String fingerprint) {
+    record Sources(ReportSnapshot snapshot, List<UUID> conversations, String fingerprint) {
         boolean eligible() { return snapshot.mood().recordedDays() > 0 || snapshot.activity().messages() > 0; }
     }
-    private record ActivitySource(long conversations, long messages, Set<LocalDate> days, String revision) {
-        private static final ActivitySource EMPTY = new ActivitySource(0, 0, Set.of(), "");
+    private record ActivitySource(long conversations, long messages, Set<LocalDate> days, String revision,
+                                  Map<String, Long> weeklyConversations) {
+        private static final ActivitySource EMPTY = new ActivitySource(0, 0, Set.of(), "", Map.of());
     }
     private record Key(Kind kind, String normalized) { }
     private record Count(String display, int total) { }

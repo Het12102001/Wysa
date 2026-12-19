@@ -6,7 +6,7 @@
 
 .chat-top { position: relative; }
 .chat-top nav { position: absolute; inset-inline-end: 0; top: 0; min-height: 5.5rem; display: flex; align-items: center; gap: 1rem; }
-.chat-top nav span { color: #4a5e51; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-top nav > span { color: #4a5e51; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-top nav a, .chat-link { text-decoration: underline; text-underline-offset: .22em; font-weight: 650; }
 .chat-mobile-tools { margin: .8rem 0; }
 .chat-workspace { display: grid; min-width: 0; gap: .75rem; }
@@ -93,7 +93,7 @@
 }
 
 @media (max-width: 38rem) {
-  .chat-top nav span { display: none; }
+  .chat-top nav > span { display: none; }
   .chat-top nav { gap: .65rem; font-size: .8rem; }
   .chat-outline, .chat-primary { padding-inline: .54rem; }
   .chat-thread-actions { gap: .35rem; }

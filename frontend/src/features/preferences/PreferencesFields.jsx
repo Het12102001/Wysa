@@ -4,7 +4,7 @@ const reportOptions = [
   ['notificationsEnabled', 'Notifications'],
 ]
 
-export default function PreferencesFields({ value, onChange, disabled }) {
+export default function PreferencesFields({ value, onChange, disabled, showReminders = true }) {
   const suggested = Intl.DateTimeFormat().resolvedOptions().timeZone
   const zones = Array.from(new Set([
     'UTC', 'Asia/Kolkata', 'America/New_York', 'Europe/London',
@@ -25,14 +25,14 @@ export default function PreferencesFields({ value, onChange, disabled }) {
           Use browser timezone ({suggested})
         </button>
       )}
-      {reportOptions.map(([key, label]) => (
+      {showReminders && reportOptions.map(([key, label]) => (
         <label key={key} className="workspace-check">
           <input type="checkbox" checked={value[key]}
             onChange={(event) => onChange({ ...value, [key]: event.target.checked })} />
           <span>{label}</span>
         </label>
       ))}
-      <p className="workspace-hint">Report and notification preferences apply when those features are available. AI permissions are managed separately.</p>
+      <p className="workspace-hint">Report reminders follow your local schedule, with email off by default. AI permissions are managed separately.</p>
     </fieldset>
   )
 }

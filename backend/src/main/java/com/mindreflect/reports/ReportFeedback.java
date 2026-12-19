@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotNull;
 
 @Entity
 @Table(name = "report_feedback")
-class WeeklyFeedback {
+class ReportFeedback {
     enum Reason {
         RELEVANT, NOTICED_PATTERN, USEFUL_SUGGESTIONS, TOO_GENERIC, DID_NOT_REFLECT_EXPERIENCE, UNCOMFORTABLE, OTHER
     }
@@ -25,9 +25,9 @@ class WeeklyFeedback {
     @Column(name = "feedback", columnDefinition = "text")
     private String reason;
 
-    protected WeeklyFeedback() { }
+    protected ReportFeedback() { }
 
-    WeeklyFeedback(UUID owner, UUID report) {
+    ReportFeedback(UUID owner, UUID report) {
         reportId = report;
         ownerId = owner;
     }

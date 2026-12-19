@@ -32,7 +32,7 @@ The fixed-window login and registration limiter uses the socket peer address and
 
 ## Planned boundaries
 
-Future monthly reports and notification delivery will live within the monolith. [Database schema](database-schema.md)
+Weekly and monthly reporting and report notification delivery live in the monolith. [Database schema](database-schema.md)
 
 ## Chat and conversations
 
@@ -44,9 +44,11 @@ The `insights` package analyzes user-authored messages on explicit request, with
 
 The `moods` package owns the Hibernate mood entry mapping, authenticated daily saves, deletion, paginated history, and deterministic aggregate calculations. Mood writes serialize against timezone changes, privacy changes, and account deletion using the existing user-row lock. The reusable summary service reads dates and scores only. The React dashboard and mood workspace share the daily check-in component. [Mood tracking](mood-tracking.md)
 
-## Weekly reports
+## Wellness reports
 
-The `reports` package aggregates existing mood summaries and period-confined insights, claims a weekly report under the account lock, and dispatches optional Groq narrative generation through a bounded worker. Flyway V3 adds snapshot metadata and source-invalidation triggers. Routes provide availability, generation, history, detail, retry, feedback, and narrow engagement events. [Weekly reporting](weekly-reports.md)
+The `reports` package aggregates existing mood summaries and period-confined insights, claims a weekly or monthly report under the account lock, and dispatches optional Groq narrative generation through a shared bounded worker. Flyway V3 adds snapshot metadata and source-invalidation triggers. V4 applies the same lifecycle to monthly snapshots and adds a comparison interaction timestamp. The two cadences have separate REST routes, period and coverage rules, and narrative prompts. [Weekly reporting](weekly-reports.md) · [Monthly reporting](monthly-reports.md)
+
+The `notifications` package owns reminder scheduling, the authenticated center, settings, and the optional email adapter. It reuses report eligibility, uses V5's indexed schedule cursor and unique period keys, and rechecks permissions and source freshness for delivery. The account row lock serializes scheduling with preferences and consent changes. External email calls run outside transactions under a bounded delivery lease. [Notification architecture](notifications-and-delivery.md)
 
 ## Preferences and privacy
 

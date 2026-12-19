@@ -14,7 +14,7 @@ export const optionalConsents = [
   {
     type: 'REPORT_GENERATION',
     title: 'Report generation',
-    description: 'Allow personalized weekly reflections using eligible conversation insights when AI processing and conversation analysis are enabled.',
+    description: 'Allow personalized weekly and monthly reflections using eligible conversation insights when AI processing and conversation analysis are enabled.',
     disabled: 'AI-generated reports stay unavailable.',
   },
 ]

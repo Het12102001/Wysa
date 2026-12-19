@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import { Brand } from '../auth/AuthLayout.jsx'
+import NotificationBell from '../notifications/NotificationBell.jsx'
 import { moodApi } from './moodApi.js'
 import useMoodResource from './useMoodResource.js'
 import MoodCheckIn from './MoodCheckIn.jsx'
@@ -41,7 +42,7 @@ export default function MoodPage() {
   return (
     <div className="mood-shell">
       <header className="mood-top"><Brand /><nav aria-label="Workspace">
-        <Link to="/dashboard">Dashboard</Link><Link to="/chat">Chat</Link><Link to="/settings">Settings</Link>
+        <Link to="/dashboard">Dashboard</Link><Link to="/chat">Chat</Link><Link to="/settings">Settings</Link><NotificationBell />
       </nav></header>
       <main className="mood-main">
         <header className="mood-page-heading"><h1>Mood tracker</h1>

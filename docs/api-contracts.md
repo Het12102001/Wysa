@@ -279,3 +279,65 @@ All requests require a bearer JWT and report ownership. Private responses use `C
 | `POST /api/v1/reports/weekly/{id}/events` | Return 204 for a valid `{"type":"OPENED"}` or `{"type":"ENGAGED"}` event on an available report. |
 
 Queued generation returns 202. An existing or insufficient-data result returns 200. Empty periods have no report ID. Requests return 404 for missing or foreign reports, 403 for unacknowledged privacy, and 429 with `Retry-After` when retry cooldowns, throttling, or queue capacity apply. Feedback and engagement require a readable report. Stale reports return status metadata with their earlier content removed. [Weekly reporting rules](weekly-reports.md)
+
+## Monthly reports
+
+Monthly endpoints use the same JWT, ownership, `Cache-Control: no-store`, status codes, and retry rules as weekly reports. The default is the last completed local calendar month. Supply `YYYY-MM` for one of the 12 most recently completed months. Malformed, current, future, and out-of-window months return `400 INVALID_REPORT_MONTH`. Saved report IDs beyond the generation window remain accessible through history.
+
+| Method and path | Result |
+| --- | --- |
+| `GET /api/v1/reports/monthly/availability?month=2026-11` | Selected month, inclusive local start and end, saved timezone, and availability without report content. The query parameter is optional. |
+| `POST /api/v1/reports/monthly/generate` | Request the last completed month with `{}` or a historical month with `{"month":"2026-11"}`. |
+| `GET /api/v1/reports/monthly?page=0&size=10` | Saved monthly report metadata, newest first, with a maximum page size of 30. |
+| `GET /api/v1/reports/monthly/{id}` | Status, period, permitted statistics, optional validated reflection, and feedback. |
+| `POST /api/v1/reports/monthly/{id}/retry` | Explicitly retry a partial or failed snapshot when allowed, or regenerate a stale one. |
+| `PUT /api/v1/reports/monthly/{id}/feedback` | Save or update a vote such as `{"helpful":true,"reason":"RELEVANT"}`. |
+| `POST /api/v1/reports/monthly/{id}/events` | Return 204 for `{"type":"OPENED"}`, `{"type":"ENGAGED"}`, or `{"type":"COMPARISON_VIEWED"}` on a readable report. |
+
+Monthly statistics add `statistics.month` with check-in rate, tied most-frequent moods, extreme-score dates, clipped weekly segments, normalized rates for both months, and supported theme changes. `statistics.mood.dailyTrend` contains one row per local calendar date with nullable `moodScore`. `statistics.comparison.averageDifference` is null when either period has fewer than seven check-ins. Narrative and statistics can be absent based on coverage, consent, or lifecycle state. [Monthly reporting rules](monthly-reports.md)
+
+For example, `GET /api/v1/reports/monthly/availability?month=2026-11` returns the following for an eligible month without a report.
+
+```json
+{
+  "id": null,
+  "period": { "start": "2026-11-01", "end": "2026-11-30", "timezone": "Asia/Kolkata" },
+  "status": "NOT_GENERATED",
+  "reason": null,
+  "generatedAt": null,
+  "retryable": false,
+  "retryAt": null,
+  "statistics": null,
+  "reflection": null,
+  "feedback": null
+}
+```
+
+## Report notifications
+
+All routes require a bearer JWT and current privacy acknowledgement. Private responses use `Cache-Control: no-store`. Notification and report lookups are scoped to the authenticated owner. The application creates reminders through the scheduler.
+
+| Method and path | Result |
+| --- | --- |
+| `GET /api/v1/notifications?page=0&size=12` | Recent visible reminders with `items`, `page`, `hasNext`, and `unreadCount`. Maximum page size is 30. |
+| `GET /api/v1/notifications/unread-count` | `{ "count": 2 }` for unread in-app items that still have eligible sources. |
+| `PATCH /api/v1/notifications/{id}/read` | Return 204 after marking one in-app reminder read. Repeating the action is safe. |
+| `PATCH /api/v1/notifications/read-all` | Return 204 after marking visible in-app reminders read. |
+| `POST /api/v1/notifications/{id}/open` | Accept `{ "channel": "IN_APP" }` or `{ "channel": "EMAIL" }`. Mark the in-app row read where applicable and return the exact destination. |
+| `POST /api/v1/notifications/{id}/report-opened` | Accept `channel` and `reportId`, and return 204. Attribution requires a recent matching click and an owned readable report. |
+| `GET /api/v1/notifications/preferences` | Current reminder flags, timezone, delivery and quiet times, and email readiness. |
+| `PUT /api/v1/notifications/preferences` | Update cadence, channels, and times. |
+| `PATCH /api/v1/users/me/preferences` | Update only the timezone with `{ "timezone": "Asia/Kolkata" }`. Existing reminder choices are read within the account transaction. |
+
+`POST /{id}/open` returns `{ "cadence": "WEEKLY", "periodStart": "2026-05-25", "reportId": null }` before report generation. The matching score-only or AI report can be generated explicitly. `GET /api/v1/reports/weekly/availability?weekStart=2026-05-25` checks one completed week with the existing eight-week selection limit. Monthly destinations use their `month` parameter.
+
+Example settings request.
+
+```json
+{
+  "weekly": true, "monthly": true, "inApp": true, "email": false,
+  "deliveryTime": "09:00", "quietStart": "22:00", "quietEnd": "08:00"
+}
+```
+
+Missing or foreign reminders return 404. A reminder whose sources disappear between listing and opening returns `409 NOTIFICATION_REPORT_UNAVAILABLE`. Enabling email without verified and configured delivery returns `409 NOTIFICATION_EMAIL_UNAVAILABLE`. Privacy withdrawal returns 403 for subsequent private notification requests. [Notification rules](notifications-and-delivery.md)

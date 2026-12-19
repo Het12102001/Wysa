@@ -18,3 +18,8 @@ export async function savePreferences(client, preferences) {
   const { data } = await client.put(privacyPaths.preferences, preferences)
   return data
 }
+
+export async function saveTimezone(client, timezone) {
+  const { data } = await client.patch(privacyPaths.preferences, { timezone })
+  return data
+}

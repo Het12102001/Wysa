@@ -1,18 +1,21 @@
-import { useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import DeleteAccountDialog from '../account/DeleteAccountDialog.jsx'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import PreferencesFields from '../preferences/PreferencesFields.jsx'
 import { optionalConsents } from '../privacy/consentChoices.js'
 import PrivacyNotice from '../privacy/PrivacyNotice.jsx'
-import { saveConsent, savePreferences } from '../privacy/privacyApi.js'
+import { saveConsent, savePreferences, saveTimezone } from '../privacy/privacyApi.js'
 import { usePrivacyData } from '../privacy/usePrivacyData.js'
 import WorkspaceLayout, { LoadingPanel } from '../privacy/WorkspaceLayout.jsx'
+import NotificationSettings from '../notifications/NotificationSettings.jsx'
 
 function SettingsContent({ data, client, logout, deleteAccount }) {
   const navigate = useNavigate()
+  const { hash } = useLocation()
   const [preferences, setPreferences] = useState(data.preferences)
+  const [savedTimezone, setSavedTimezone] = useState(data.preferences.timezone)
   const [consent, setConsent] = useState(data.consent)
   const [operation, setOperation] = useState(null)
   const [message, setMessage] = useState(null)
@@ -40,7 +43,11 @@ function SettingsContent({ data, client, logout, deleteAccount }) {
 
   function updatePreferences(event) {
     event.preventDefault()
-    void act('preferences', async () => setPreferences(await savePreferences(client, preferences)), 'Preferences saved.')
+    void act('preferences', async () => {
+      const saved = privacyAccepted ? await saveTimezone(client, preferences.timezone) : await savePreferences(client, preferences)
+      setPreferences(saved)
+      setSavedTimezone(saved.timezone)
+    }, 'Preferences saved.')
   }
 
   function updateConsent(type, granted, title) {
@@ -54,6 +61,10 @@ function SettingsContent({ data, client, logout, deleteAccount }) {
   }
 
   const privacyAccepted = consent.consents.PRIVACY_POLICY.currentVersionAccepted
+
+  useEffect(() => {
+    if (hash === '#notification-preferences') document.getElementById('notification-preferences')?.scrollIntoView?.()
+  }, [hash, privacyAccepted])
 
   return (
     <>
@@ -74,12 +85,15 @@ function SettingsContent({ data, client, logout, deleteAccount }) {
       <section className="workspace-card">
         <h2>Preferences</h2>
         <form onSubmit={updatePreferences} aria-busy={operation === 'preferences'}>
-          <PreferencesFields value={preferences} onChange={setPreferences} disabled={Boolean(operation)} />
+          <PreferencesFields value={preferences} onChange={setPreferences} disabled={Boolean(operation)} showReminders={!privacyAccepted} />
           <button type="submit" className="workspace-action" disabled={Boolean(operation)}>
             {operation === 'preferences' ? 'Saving…' : 'Save preferences'}
           </button>
         </form>
       </section>
+      {privacyAccepted && <NotificationSettings client={client} timezone={savedTimezone}
+        onSaved={choices => setPreferences(current => ({ ...current, weeklyReportEnabled: choices.weekly,
+          monthlyReportEnabled: choices.monthly, notificationsEnabled: choices.inApp }))} />}
       <section className="workspace-card">
         <h2>Privacy and consent</h2>
         <p>Privacy notice version {consent.policyVersion} · {privacyAccepted ? 'Acknowledged' : 'Acknowledgement required'}</p>
@@ -121,7 +135,7 @@ export default function SettingsPage() {
   const data = usePrivacyData(client, true)
 
   return (
-    <WorkspaceLayout>
+    <WorkspaceLayout notifications={data.status === 'ready' && data.consent.consents.PRIVACY_POLICY.currentVersionAccepted}>
       {data.status === 'ready' ? <SettingsContent data={data} client={client} logout={logout} deleteAccount={deleteAccount} />
         : <LoadingPanel loading={data.status === 'loading'} retry={data.reload} />}
     </WorkspaceLayout>

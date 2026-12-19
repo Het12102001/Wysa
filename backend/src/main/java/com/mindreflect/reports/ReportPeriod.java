@@ -22,6 +22,18 @@ public record ReportPeriod(LocalDate start, LocalDate end, String timezone) {
         return new ReportPeriod(start, start.plusDays(6), timezone);
     }
 
+    static ReportPeriod latestMonth(Clock clock, String timezone) {
+        LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.of(timezone));
+        return month(today.withDayOfMonth(1).minusMonths(1), timezone);
+    }
+
+    static ReportPeriod month(LocalDate start, String timezone) {
+        if (start.getDayOfMonth() != 1) {
+            throw new ApiRequestException(400, "INVALID_REPORT_MONTH", "Choose the first date of a completed month.");
+        }
+        return new ReportPeriod(start, start.plusMonths(1).minusDays(1), timezone);
+    }
+
     ReportPeriod previous() {
         return week(start.minusWeeks(1), timezone);
     }

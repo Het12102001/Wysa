@@ -136,7 +136,11 @@ The end date must be on or after the start date. A week starts Monday and covers
 
 Flyway V3 adds `schema_version`, `source_fingerprint`, `includes_conversations`, `source_conversations`, `narrative`, and `returned_at`. Weekly reports use the existing `statistics` JSONB object, processing lease fields, and feedback table. The status constraint includes PARTIAL and STALE. Source mutation triggers scrub affected live weekly snapshots while preserving their report identity. [Weekly reporting](weekly-reports.md)
 
+Flyway V4 permits monthly snapshots in the existing `reports` table, adds nullable `comparison_viewed_at`, and extends source invalidation to managed monthly reports. The unique cadence/period key and report feedback foreign key serve both cadences in the existing 11-table schema. [Monthly reporting](monthly-reports.md)
+
 ### notifications
+
+Flyway V5 stores weekly and monthly availability reminders in this table, independently of report generation. New reminder rows have a unique owner/type/period key, date boundaries, channel state, read and attribution timestamps, and optional email group and lease metadata. Existing report-ready rows retain their composite ownership foreign key. V5 adds reminder scheduling fields to `user_preferences` and nullable `email_verified_at` to `users`. The approved schema has 11 tables. [Notification delivery](notifications-and-delivery.md)
 
 | Column | Type | Rules and defaults |
 | --- | --- | --- |
@@ -217,30 +221,30 @@ Deleting a user cascades to preferences, refresh tokens, conversations, mood ent
 }
 ```
 
-### Report payload
+### Managed report snapshot
+
+The `statistics` JSONB column stores the report snapshot. This excerpt shows recorded and missing daily scores in the shared mood section.
 
 ```json
 {
-  "mood_trends": [{"date": "2026-12-14", "score": 3}],
-  "key_themes": [{"name": "Career", "mentions": 2}],
-  "achievements": ["Finished a task"],
-  "challenges": ["Felt pressed for time"],
-  "recommendations": ["Set aside a short break"],
-  "statistics": {
-    "totalConversations": 2,
-    "totalUserMessages": 5,
-    "moodCheckIns": 1,
+  "mood": {
+    "recordedDays": 1,
+    "totalDays": 30,
     "averageMood": 3.0,
-    "activeDays": 2
-  }
+    "dailyTrend": [
+      {"date": "2026-11-01", "moodScore": 3},
+      {"date": "2026-11-02", "moodScore": null}
+    ]
+  },
+  "activity": {"conversations": 2, "messages": 5, "activeDays": 2}
 }
 ```
 
-The report service will validate individual JSON elements. Java will calculate numerical statistics from stored activity, including observed mood values. Missing mood dates stay absent from the trend.
+The service calculates numeric statistics from stored activity. The separate `narrative` JSONB column stores validated optional reflection sections. [Monthly reporting](monthly-reports.md)
 
-## Planned report retries and idempotency
+## Report retries and idempotency
 
-The unique period key gives concurrent schedulers a single report row per user and period. A worker will claim an eligible row atomically by setting its status, start time, and a new processing token. Finalization and failure updates will match the active token so a stale worker cannot overwrite a later attempt. The status-and-time indexes support scanning for due retries and abandoned claims. The report service will define retry limits and backoff, recheck consent before generation or publication, and persist the completed report and its deduplicated ready notification together.
+The unique cadence and period key gives concurrent requests one row per user and report period. The worker claims an eligible row atomically by setting its status, start time, and a processing token. Finalization and failure updates match the active token. The service enforces retry limits and rechecks consent and source freshness before dispatch and publication. The status-and-time indexes support queries for due retries and abandoned claims.
 
 ## Supabase
 

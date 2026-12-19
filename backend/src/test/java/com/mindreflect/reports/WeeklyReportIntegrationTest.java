@@ -58,6 +58,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, useMainMethod = SpringBootTest.UseMainMethod.ALWAYS)
 class WeeklyReportIntegrationTest {
     private static final String PATH = "/api/v1/reports/weekly";
+    private static final String MONTHLY = "/api/v1/reports/monthly";
+    private static final String MONTHLY_NARRATIVE = """
+            {"schemaVersion":1,"overview":{"text":"Work pressure was a recurring topic this month. You also reflected on some quiet breaks.","evidenceRefs":["e1"]},
+            "reflections":[],"suggestions":[
+            {"title":"Pause after work","description":"If helpful, take a quiet pause after the workday.","evidenceRefs":["e1"]},
+            {"title":"Notice what gives you space","description":"You might jot down when a break feels useful.","evidenceRefs":["e1"]}],
+            "reflectionQuestion":{"text":"When did a break feel most useful?","evidenceRefs":["e1"]}}
+            """;
     private static final String PASSWORD = "SyntheticWeekly@123";
     private static final Instant NOW = Instant.parse("2026-12-21T12:00:00Z");
     private static final String NARRATIVE = """
@@ -309,6 +317,206 @@ class WeeklyReportIntegrationTest {
         assertThat(call("POST", PATH + "/" + id + "/retry", owner, null, 200).path("status").asString()).isEqualTo("INSUFFICIENT_DATA");
     }
 
+    @Test
+    void monthlySupportsHistoricalSelectionAndRequiresOwnershipAndPrivacy() throws Exception {
+        var owner = account(false, false);
+        var other = account(false, true);
+        var empty = call("GET", MONTHLY + "/availability", owner, null, 200);
+        assertThat(empty.path("period").path("start").asString()).isEqualTo("2026-11-01");
+        assertThat(empty.path("period").path("end").asString()).isEqualTo("2026-11-30");
+        assertThat(empty.path("status").asString()).isEqualTo("INSUFFICIENT_DATA");
+        call("POST", MONTHLY + "/generate", owner, Map.of("month", "2026-12"), 400);
+        call("POST", MONTHLY + "/generate", owner, Map.of("month", "2026-9"), 400);
+        call("GET", MONTHLY + "/availability?month=2025-11", owner, null, 400);
+        call("GET", MONTHLY + "/availability", null, null, 401);
+        mood(owner, "2026-10-05", 2);
+        var id = generateMonth(owner, "2026-10");
+        var snapshot = awaitAt(MONTHLY, id, owner, "PARTIAL");
+        assertThat(snapshot.path("period").path("end").asString()).isEqualTo("2026-10-31");
+        assertThat(snapshot.path("statistics").path("mood").path("dailyTrend").size()).isEqualTo(31);
+        assertThat(call("POST", MONTHLY + "/generate", owner, Map.of("month", "2026-10"), 200).path("id").asString()).isEqualTo(id.toString());
+        assertThat(call("GET", MONTHLY + "?size=1", owner, null, 200).path("items").get(0).path("id").asString()).isEqualTo(id.toString());
+        assertThat(call("GET", PATH + "?size=1", owner, null, 200).path("items").isEmpty()).isTrue();
+        call("GET", MONTHLY + "/" + id, other, null, 404);
+        call("GET", PATH + "/" + id, owner, null, 404);
+        call("PUT", MONTHLY + "/" + id + "/feedback", other, Map.of("helpful", true), 404);
+        jdbc.update("DELETE FROM consent_events WHERE user_id=? AND consent_type='PRIVACY_POLICY'", owner.id());
+        assertThat(call("GET", MONTHLY + "/availability", owner, null, 200).path("status").asString()).isEqualTo("CONSENT_REQUIRED");
+        call("GET", MONTHLY + "/" + id, owner, null, 403);
+        assertThat(CALLS).hasValue(0);
+    }
+
+    @Test
+    void monthlyCalculatesClippedWeeksMoodExtremaAndNormalizedComparisons() throws Exception {
+        var owner = account(true, false);
+        int[] scores = {2, 4, 4, 3, 5, 4, 5};
+        int[] days = {1, 2, 3, 10, 12, 21, 30};
+        for (int index = 0; index < days.length; index++) {
+            mood(owner, "2026-11-%02d".formatted(days[index]), scores[index]);
+            mood(owner, "2026-10-%02d".formatted(index + 1), 2);
+        }
+        UUID conv = jdbc.queryForObject("INSERT INTO conversations(user_id) VALUES (?) RETURNING id", UUID.class, owner.id());
+        for (String instant : List.of("2026-10-31T20:00:00Z", "2026-11-29T19:00:00Z", "2026-11-29T20:00:00Z", "2026-11-30T19:30:00Z")) {
+            jdbc.update("INSERT INTO messages(conversation_id,sender,content,created_at) VALUES (?,'USER','Synthetic scope',?)",
+                    conv, Timestamp.from(Instant.parse(instant)));
+        }
+        var id = generateMonth(owner, null);
+        var stats = awaitAt(MONTHLY, id, owner, "PARTIAL").path("statistics");
+        var month = stats.path("month");
+        assertThat(stats.path("mood").path("dailyTrend").size()).isEqualTo(30);
+        assertThat(stats.path("mood").path("dailyTrend").get(3).path("moodScore").isNull()).isTrue();
+        assertThat(stats.path("mood").path("averageMood").asDouble()).isEqualTo(3.9);
+        assertThat(stats.path("mood").path("distribution").path("GOOD").asInt()).isEqualTo(3);
+        assertThat(stats.path("comparison").path("averageDifference").asDouble()).isEqualTo(1.9);
+        assertThat(month.path("highestDays").get(0).asString()).isEqualTo("2026-11-12");
+        assertThat(month.path("highestDays").get(1).asString()).isEqualTo("2026-11-30");
+        assertThat(month.path("lowestDays").get(0).asString()).isEqualTo("2026-11-01");
+        assertThat(month.path("mostFrequentMoods").get(0).asString()).isEqualTo("GOOD");
+        var weeks = month.path("weeks");
+        assertThat(weeks.size()).isEqualTo(6);
+        assertThat(weeks.get(0).path("start").asString()).isEqualTo("2026-11-01");
+        assertThat(weeks.get(0).path("end").asString()).isEqualTo("2026-11-01");
+        assertThat(weeks.get(0).path("partial").asBoolean()).isTrue();
+        assertThat(weeks.get(1).path("partial").asBoolean()).isFalse();
+        assertThat(weeks.get(5).path("end").asString()).isEqualTo("2026-11-30");
+        assertThat(weeks.get(5).path("conversations").asInt()).isEqualTo(1);
+        assertThat(weeks.get(5).path("activeDays").asInt()).isEqualTo(1);
+        assertThat(stats.path("activity").path("conversations").asInt()).isEqualTo(1);
+        assertThat(stats.path("activity").path("messages").asInt()).isEqualTo(3);
+        assertThat(month.path("previousComparison").path("checkInsThisMonth").asDouble()).isEqualTo(23.3);
+        assertThat(month.path("previousComparison").path("checkInsPreviousMonth").asDouble()).isEqualTo(22.6);
+        assertThat(month.path("previousComparison").path("conversationsThisMonth").asDouble()).isEqualTo(0.2);
+        assertThat(CALLS).hasValue(0);
+    }
+
+    @Test
+    void monthlyUsesScopedRecurringThemesAndTracksComparisonAndFeedback() throws Exception {
+        var owner = account(true, false);
+        var previous = evidence(owner, "2026-10-08T10:00:00Z", false, "Evening planning");
+        evidence(owner, "2026-10-17T10:00:00Z", false, "Evening planning");
+        evidence(owner, "2026-11-11T10:00:00Z", false, "Work pressure");
+        evidence(owner, "2026-11-15T10:00:00Z", false, "work pressure");
+        evidence(owner, "2026-11-19T10:00:00Z", false, "One quiet evening");
+        evidence(owner, "2026-11-03T10:00:00Z", true, "Cross-month conversation");
+        mood(owner, "2026-11-02", 3);
+        next = new Reply(200, MONTHLY_NARRATIVE, null, null);
+        UUID id = generateMonth(owner, null);
+        var completed = awaitAt(MONTHLY, id, owner, "COMPLETED");
+        var stats = completed.path("statistics");
+        assertThat(stats.path("coverage").path("availableInsights").asLong()).isEqualTo(3);
+        assertThat(stats.path("evidence").get(0).path("observations").asInt()).isEqualTo(2);
+        assertThat(stats.path("comparison").path("averageDifference").isNull()).isTrue();
+        assertThat(stats.path("month").path("themeComparisonAvailable").asBoolean()).isTrue();
+        assertThat(stats.path("month").path("themeChanges").size()).isEqualTo(2);
+        assertThat(completed.toString()).doesNotContain("Cross-month conversation");
+        assertThat(payload).contains("monthly-reflection-v1", "RECURRING_THEME", "SINGLE_THEME");
+        assertThat(payload).doesNotContain("Evening planning", "Cross-month conversation", "Private raw message", "averageMood");
+        assertThat(CALLS).hasValue(1);
+        call("POST", MONTHLY + "/" + id + "/events", owner, Map.of("type", "OPENED"), 204);
+        call("POST", MONTHLY + "/" + id + "/events", owner, Map.of("type", "COMPARISON_VIEWED"), 204);
+        clock.now = NOW.plusSeconds(5);
+        call("POST", MONTHLY + "/" + id + "/events", owner, Map.of("type", "COMPARISON_VIEWED"), 204);
+        assertThat(jdbc.queryForObject("SELECT comparison_viewed_at FROM reports WHERE id=?", Timestamp.class, id).toInstant()).isEqualTo(NOW);
+        call("PUT", MONTHLY + "/" + id + "/feedback", owner, Map.of("helpful", true, "reason", "RELEVANT"), 200);
+        call("PUT", MONTHLY + "/" + id + "/feedback", owner, Map.of("helpful", false, "reason", "TOO_GENERIC"), 200);
+        assertThat(jdbc.queryForObject("SELECT feedback FROM report_feedback WHERE report_id=?", String.class, id)).isEqualTo("TOO_GENERIC");
+        call("DELETE", "/api/v1/conversations/" + previous, owner, null, 204);
+        var invalidated = call("GET", MONTHLY + "/" + id, owner, null, 200);
+        assertThat(invalidated.path("status").asString()).isEqualTo("STALE");
+        assertThat(invalidated.path("statistics").isNull()).isTrue();
+    }
+
+    @Test
+    void monthlyProviderFailuresKeepStatisticsAndPersistOnlyValidRetries() throws Exception {
+        var owner = account(true, false);
+        evidence(owner, "2026-11-11T10:00:00Z", false, "Work pressure");
+        evidence(owner, "2026-11-12T10:00:00Z", false, "Work pressure");
+        next = new Reply(503, "", null, null);
+        UUID id = generateMonth(owner, null);
+        var outage = awaitAt(MONTHLY, id, owner, "PARTIAL");
+        assertThat(outage.path("reason").asString()).isEqualTo("PROVIDER_UNAVAILABLE");
+        assertThat(outage.path("statistics").path("mood").path("averageMood").isNull()).isTrue();
+        call("POST", MONTHLY + "/" + id + "/retry", owner, null, 429);
+        clock.now = NOW.plusSeconds(6);
+        next = new Reply(200, MONTHLY_NARRATIVE.replace("e1", "unavailable-reference"), null, null);
+        call("POST", MONTHLY + "/" + id + "/retry", owner, null, 202);
+        var attempted = awaitAt(MONTHLY, id, owner, "PARTIAL");
+        assertThat(attempted.path("reason").asString()).isEqualTo("INVALID_PROVIDER_OUTPUT");
+        assertThat(attempted.path("reflection").isNull()).isTrue();
+        next = new Reply(200, MONTHLY_NARRATIVE, null, null);
+        clock.now = NOW.plusSeconds(12);
+        call("POST", MONTHLY + "/" + id + "/retry", owner, null, 202);
+        assertThat(awaitAt(MONTHLY, id, owner, "COMPLETED").path("reflection").path("details").path("suggestions").size()).isEqualTo(2);
+        assertThat(CALLS).hasValue(3);
+    }
+
+    @Test
+    void monthlyAndWeeklySnapshotsInvalidateTogetherAndMonthlyKeepsItsTimezone() throws Exception {
+        var owner = account(false, false);
+        mood(owner, "2026-11-11", 4);
+        var id = generateMonth(owner, null);
+        awaitAt(MONTHLY, id, owner, "PARTIAL");
+        var week = generate(owner, Map.of("weekStart", "2026-11-09"));
+        await(week, owner, "PARTIAL");
+        jdbc.update("UPDATE user_preferences SET timezone='America/Los_Angeles' WHERE user_id=?", owner.id());
+        jdbc.update("UPDATE mood_entries SET mood_score=3,mood_label='NEUTRAL' WHERE user_id=?", owner.id());
+        assertThat(call("GET", PATH + "/" + week, owner, null, 200).path("status").asString()).isEqualTo("STALE");
+        assertThat(call("GET", MONTHLY + "/" + id, owner, null, 200).path("status").asString()).isEqualTo("STALE");
+        call("POST", MONTHLY + "/" + id + "/retry", owner, null, 202);
+        var stored = awaitAt(MONTHLY, id, owner, "PARTIAL");
+        assertThat(stored.path("period").path("timezone").asString()).isEqualTo("Asia/Kolkata");
+        assertThat(stored.path("statistics").path("mood").path("averageMood").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void monthlySourceInvalidationUsesLocalDatesWhenMidnightRepeats() throws Exception {
+        var owner = account(true, false);
+        jdbc.update("UPDATE user_preferences SET timezone='America/Havana' WHERE user_id=?", owner.id());
+        mood(owner, "2026-10-14", 4);
+        var october = generateMonth(owner, "2026-10");
+        awaitAt(MONTHLY, october, owner, "PARTIAL");
+
+        // The first local 00:30 on November 1 already belongs to November.
+        evidence(owner, "2026-11-01T04:30:00Z", false, "Evening planning");
+        assertThat(call("GET", MONTHLY + "/" + october, owner, null, 200).path("status").asString()).isEqualTo("PARTIAL");
+
+        evidence(owner, "2026-11-01T03:59:00Z", false, "Evening planning");
+        assertThat(call("GET", MONTHLY + "/" + october, owner, null, 200).path("status").asString()).isEqualTo("STALE");
+    }
+
+    @Test
+    void monthlyConcurrentRequestsShareALeaseAndWithdrawalRemovesBothCadences() throws Exception {
+        var owner = account(true, false);
+        mood(owner, "2026-11-11", 3);
+        evidence(owner, "2026-11-11T10:00:00Z", false, "Work pressure");
+        evidence(owner, "2026-11-12T10:00:00Z", false, "Work pressure");
+        next = new Reply(200, MONTHLY_NARRATIVE, null, null);
+        var week = generate(owner, Map.of("weekStart", "2026-11-09"));
+        await(week, owner, "COMPLETED");
+        var paused = new Reply(200, MONTHLY_NARRATIVE, new CountDownLatch(1), new CountDownLatch(1));
+        next = paused;
+        try (var threads = Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = threads.submit(() -> generateMonth(owner, null));
+            var second = threads.submit(() -> generateMonth(owner, null));
+            var id = first.get(30, TimeUnit.SECONDS);
+            assertThat(second.get(30, TimeUnit.SECONDS)).isEqualTo(id);
+            assertThat(paused.entered().await(10, TimeUnit.SECONDS)).isTrue();
+            call("POST", "/api/v1/users/me/consents", owner,
+                    Map.of("policyVersion", "1.0", "consentType", "CONVERSATION_ANALYSIS", "granted", false), 200);
+            call("GET", MONTHLY + "/" + id, owner, null, 404);
+            call("GET", PATH + "/" + week, owner, null, 404);
+            assertThat(reportCount(owner)).isZero();
+        } finally {
+            paused.release().countDown();
+        }
+        assertThat(CALLS).hasValue(2);
+    }
+
+    private UUID generateMonth(Account owner, String month) throws Exception {
+        return UUID.fromString(call("POST", MONTHLY + "/generate", owner, month == null ? null : Map.of("month", month), 202)
+                .path("id").asString());
+    }
+
     private UUID generate(Account owner, Map<String, ?> body) throws Exception {
         return UUID.fromString(call("POST", PATH + "/generate", owner, body, 202).path("id").asString());
     }
@@ -353,10 +561,14 @@ class WeeklyReportIntegrationTest {
     }
 
     private JsonNode await(UUID id, Account owner, String state) throws Exception {
+        return awaitAt(PATH, id, owner, state);
+    }
+
+    private JsonNode awaitAt(String base, UUID id, Account owner, String state) throws Exception {
         long waitUntil = System.nanoTime() + TimeUnit.SECONDS.toNanos(22);
         JsonNode last;
         do {
-            last = call("GET", PATH + "/" + id, owner, null, 200);
+            last = call("GET", base + "/" + id, owner, null, 200);
             if (last.path("status").asString().equals(state)) return last;
             Thread.sleep(80);
         } while (System.nanoTime() < waitUntil);

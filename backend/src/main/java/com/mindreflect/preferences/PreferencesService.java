@@ -35,15 +35,31 @@ public class PreferencesService {
 
     @Transactional
     public PreferencesValues update(UUID userId, PreferencesValues request) {
-        if (!TIMEZONES.contains(request.timezone())) {
-            throw new ApiRequestException(Map.of("timezone", "Choose a valid IANA timezone."));
-        }
-        User user = users.lockById(userId).filter(User::isActive).orElseThrow(ApiRequestException::authenticationRequired);
-        UserPreferences values = preferences.findByUserId(userId)
-                .orElseGet(() -> preferences.saveAndFlush(new UserPreferences(user)));
+        validateTimezone(request.timezone());
+        UserPreferences values = lockPreferences(userId);
         values.update(request.timezone(), request.weeklyReportEnabled(),
                 request.monthlyReportEnabled(), request.notificationsEnabled());
         return PreferencesValues.of(values);
+    }
+
+    @Transactional
+    PreferencesValues updateTimezone(UUID userId, String timezone) {
+        validateTimezone(timezone);
+        UserPreferences values = lockPreferences(userId);
+        values.update(timezone, values.isWeeklyReportEnabled(), values.isMonthlyReportEnabled(), values.isNotificationsEnabled());
+        return PreferencesValues.of(values);
+    }
+
+    private static void validateTimezone(String timezone) {
+        if (!TIMEZONES.contains(timezone)) {
+            throw new ApiRequestException(Map.of("timezone", "Choose a valid IANA timezone."));
+        }
+    }
+
+    private UserPreferences lockPreferences(UUID userId) {
+        User user = users.lockById(userId).filter(User::isActive).orElseThrow(ApiRequestException::authenticationRequired);
+        return preferences.findByUserId(userId)
+                .orElseGet(() -> preferences.saveAndFlush(new UserPreferences(user)));
     }
 
     public boolean allowsOptionalNotifications(UUID userId) {

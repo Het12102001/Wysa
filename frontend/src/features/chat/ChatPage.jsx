@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { useAuth } from '../auth/AuthProvider.jsx'
 import { Brand } from '../auth/AuthLayout.jsx'
+import NotificationBell from '../notifications/NotificationBell.jsx'
 import { getConsent } from '../privacy/privacyApi.js'
 import { conversationApi } from './chatApi.js'
 import ConversationThread from './ConversationThread.jsx'
@@ -111,7 +112,7 @@ export default function ChatPage() {
     <div className="chat-shell">
       <div className="chat-top">
         <Brand />
-        <nav aria-label="Account"><span>{user.name}</span><Link to="/settings">Settings</Link><Link to="/dashboard">Dashboard</Link></nav>
+        <nav aria-label="Account"><span>{user.name}</span><Link to="/settings">Settings</Link><Link to="/dashboard">Dashboard</Link><NotificationBell /></nav>
       </div>
       <div className="chat-mobile-tools">
         <button type="button" className="chat-outline" aria-expanded={drawerOpen} aria-controls="chat-sidebar"

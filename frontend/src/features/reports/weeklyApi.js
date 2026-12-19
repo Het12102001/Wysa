@@ -1,11 +1,17 @@
 export const weeklyPath = '/reports/weekly'
-const root = '/api/v1' + weeklyPath
+export const monthlyPath = '/reports/monthly'
 
-export function weeklyApi(client) {
+export function weeklyApi(client) { return reportApi(client, weeklyPath) }
+
+export function monthlyApi(client) { return reportApi(client, monthlyPath) }
+
+function reportApi(client, path) {
+  const root = '/api/v1' + path
+  const period = path === weeklyPath ? 'weekStart' : 'month'
   return {
-    async availability(signal) {
-      const { data } = await client.get(root + '/availability', { signal })
-      if (!data?.period?.start || !data.status) throw new Error('Unexpected weekly report availability')
+    async availability(signal, start) {
+      const { data } = await client.get(root + '/availability', { signal, params: start ? { [period]: start } : undefined })
+      if (!data?.period?.start || !data.status) throw new Error('Unexpected report availability')
       return data
     },
     async history(page, signal) {
@@ -16,8 +22,8 @@ export function weeklyApi(client) {
       const { data } = await client.get(root + '/' + id, { signal })
       return data
     },
-    async generate() {
-      const { data } = await client.post(root + '/generate')
+    async generate(start) {
+      const { data } = await client.post(root + '/generate', start ? { [period]: start } : undefined)
       return data
     },
     async retry(id) {

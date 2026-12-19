@@ -1,4 +1,6 @@
 app:
+  notifications:
+    scheduler-enabled: false
   chat:
     api-key: ""
   auth:

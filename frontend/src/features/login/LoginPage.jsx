@@ -1,20 +1,33 @@
 import { useRef, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import AuthField from '../auth/AuthField.jsx'
 import AuthLayout from '../auth/AuthLayout.jsx'
+import { notificationReturn } from '../notifications/notificationApi.js'
+
+function destination(resume) {
+  if (typeof resume !== 'string' || !resume.startsWith('/')) return '/dashboard'
+  try {
+    const base = 'https://mindreflect.invalid'
+    const url = new URL(resume, base)
+    return url.origin === base ? notificationReturn(url.pathname, url.search, url.hash) ?? '/dashboard' : '/dashboard'
+  } catch {
+    return '/dashboard'
+  }
+}
 
 export default function LoginPage() {
   const { login, status } = useAuth()
   const navigate = useNavigate()
+  const resume = destination(useLocation().state?.resume)
   const [values, setValues] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState({})
   const [notice, setNotice] = useState('')
   const [pending, setPending] = useState(false)
   const busy = useRef(false)
 
-  if (status === 'authenticated') return <Navigate to="/dashboard" replace />
+  if (status === 'authenticated') return <Navigate to={resume} replace />
 
   function change(event) {
     const { name, value } = event.target
@@ -50,7 +63,7 @@ export default function LoginPage() {
     try {
       if (await login({ email, password: values.password })) {
         setValues({ email: '', password: '' })
-        navigate('/dashboard', { replace: true })
+        navigate(resume, { replace: true })
       }
     } catch (error) {
       const response = error.response

@@ -14,7 +14,7 @@ function TrendTooltip({ active, label, payload }) {
 
 export function MoodTrendChart({ data }) {
   return (
-    <div className="mood-chart">
+    <div className="mood-chart" role="group" aria-label="Mood trend from 1 to 5">
       <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 320, height: 208 }}>
         <LineChart data={data} accessibilityLayer aria-label="Mood trend from 1 to 5"
           margin={{ top: 10, right: 16, bottom: 0, left: 4 }}>

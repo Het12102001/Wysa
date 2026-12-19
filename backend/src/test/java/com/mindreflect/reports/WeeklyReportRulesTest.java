@@ -40,7 +40,7 @@ class WeeklyReportRulesTest {
     void keepsValidQualitativeNarrativeAndRejectsInvalidEvidenceAndNumericalClaims() throws Exception {
         var config = new ChatProperties("", "http://localhost", "openai/gpt-oss-120b", 5, 30, 1024, 0.5,
                 20, 16000, 131072, 5, 30, 4, 10000);
-        var service = new WeeklyNarrativeService(null, new ChatSafetyService(), JsonMapper.builder().build(), config);
+        var service = new ReportNarrativeService(null, new ChatSafetyService(), JsonMapper.builder().build(), config);
         String good = """
                 {"schemaVersion":1,"overview":{"text":"You discussed work this week. You also made space for a quiet break.",
                 "evidenceRefs":["e1"]},"reflections":[],"suggestions":[],"reflectionQuestion":null}
@@ -50,7 +50,7 @@ class WeeklyReportRulesTest {
                 good.replace("quiet break", "30% improvement"), good.replace("quiet break", "clinical diagnosis"),
                 good.replace("\"schemaVersion\":1", "\"schemaVersion\":2"), good + "{}"}) {
             assertThatThrownBy(() -> service.validate(invalid, Set.of("e1")))
-                    .isInstanceOf(WeeklyNarrativeService.InvalidNarrative.class);
+                    .isInstanceOf(ReportNarrativeService.InvalidNarrative.class);
         }
     }
 }

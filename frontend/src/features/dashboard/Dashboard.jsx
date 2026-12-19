@@ -4,8 +4,9 @@ import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import { Brand } from '../auth/AuthLayout.jsx'
 import DashboardMood from '../mood/DashboardMood.jsx'
-import DashboardWeeklyReport from '../reports/DashboardWeeklyReport.jsx'
+import DashboardReport from '../reports/DashboardReport.jsx'
 import { getConsent } from '../privacy/privacyApi.js'
+import NotificationBell from '../notifications/NotificationBell.jsx'
 
 export default function Dashboard() {
   const { user, logout, client } = useAuth()
@@ -55,7 +56,7 @@ export default function Dashboard() {
 
   return (
     <div className="registration-shell mx-auto w-full max-w-[88rem] px-6 sm:px-12 lg:px-16">
-      <Brand />
+      <div className="notification-header"><Brand />{policy === 'accepted' && <NotificationBell />}</div>
       <main className="mx-auto my-10 max-w-3xl rounded-3xl border border-[#dedfd2] bg-[#fbfaf5] p-7 sm:p-12">
         {policy === 'checking' && <p role="status">Checking setup…</p>}
         {policy === 'unavailable' && (
@@ -69,7 +70,8 @@ export default function Dashboard() {
             <h1 className="break-words font-serif text-4xl tracking-tight">Welcome, {profile?.name ?? user.name}</h1>
             <p className="mt-4 leading-relaxed text-[#48584e]">Start a reflection or return to a conversation.</p>
             <Link to="/chat" className="workspace-action mt-4">Start a conversation</Link>
-            <DashboardWeeklyReport />
+            <DashboardReport />
+            <DashboardReport monthly />
             <DashboardMood />
           </>
         )}

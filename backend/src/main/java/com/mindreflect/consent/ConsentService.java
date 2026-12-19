@@ -63,6 +63,9 @@ public class ConsentService {
         if (!request.granted()) {
             removeDerivedData(userId, type);
         }
+        if (type == PRIVACY_POLICY) {
+            jdbc.update("UPDATE user_preferences SET next_reminder_check_at = '-infinity' WHERE user_id = ?", userId);
+        }
         return toStatus(latest);
     }
 
@@ -127,18 +130,18 @@ public class ConsentService {
         require(allowsReportGeneration(userId));
     }
 
-    public WeeklyAuthorization weeklyAuthorization(UUID userId) {
+    public ReportAuthorization reportAuthorization(UUID userId) {
         Map<ConsentType, ConsentEvent> current = latest(userId);
         var status = toStatus(current);
         if (!granted(status, PRIVACY_POLICY)) return null;
         Instant privacy = current.get(PRIVACY_POLICY).createdAt();
         return allowed(status, REPORT_GENERATION)
-                ? new WeeklyAuthorization(privacy, current.get(AI_PROCESSING).createdAt(),
+                ? new ReportAuthorization(privacy, current.get(AI_PROCESSING).createdAt(),
                         current.get(CONVERSATION_ANALYSIS).createdAt(), current.get(REPORT_GENERATION).createdAt())
-                : new WeeklyAuthorization(privacy, null, null, null);
+                : new ReportAuthorization(privacy, null, null, null);
     }
 
-    public record WeeklyAuthorization(Instant privacy, Instant ai, Instant analysis, Instant reports) {
+    public record ReportAuthorization(Instant privacy, Instant ai, Instant analysis, Instant reports) {
         public boolean allowsInsights() { return reports != null; }
     }
 
@@ -188,6 +191,9 @@ public class ConsentService {
     }
 
     private void removeDerivedData(UUID userId, ConsentType type) {
+        if (type == PRIVACY_POLICY) {
+            jdbc.update("DELETE FROM notifications WHERE user_id = ? AND period_start IS NOT NULL", userId);
+        }
         if (type != REPORT_GENERATION) {
             jdbc.update("""
                     DELETE FROM chat_insights USING conversations
