@@ -1,6 +1,7 @@
 package com.mindreflect.insights;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -12,6 +13,8 @@ import com.mindreflect.chat.ChatProperties;
 import com.mindreflect.consent.ConsentService;
 import com.mindreflect.preferences.PreferencesService;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -58,5 +61,13 @@ public class AnalysisQueryService {
         return insights.currentInPeriod(authorizedUser, AnalysisInput.SCHEMA_VERSION, AnalysisInput.PROMPT_VERSION, chat.model(),
                 start.atStartOfDay(zone).toInstant(), end.plusDays(1).atStartOfDay(zone).toInstant())
                 .stream().map(row -> row.view(now, json)).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AnalysisView> scopedForReport(UUID owner, Instant start, Instant end, int limit) {
+        if (consent.analysisAuthorization(owner) == null) return Page.empty();
+        var now = clock.instant();
+        return insights.scopedForReport(owner, AnalysisInput.SCHEMA_VERSION, AnalysisInput.PROMPT_VERSION, chat.model(),
+                start, end, PageRequest.of(0, limit)).map(row -> row.view(now, json));
     }
 }

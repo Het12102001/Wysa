@@ -21,7 +21,7 @@
 | Implemented | `GET, PUT /api/v1/moods/today` | Read or replace today's mood check-in in the saved timezone. |
 | Implemented | `GET /api/v1/moods`, `GET /api/v1/moods/summary` | Read owned history or aggregated statistics for a date range. |
 | Implemented | `DELETE /api/v1/moods/{id}` | Remove one owned check-in. |
-| Planned | Reports | Reporting operations. |
+| Implemented | `GET, POST, PUT /api/v1/reports/weekly/…` | On-demand weekly availability, reports, retry, feedback, and engagement. |
 
 The milestone that implements each boundary will confirm the business routes, payloads and authorization rules. A request that fails before reaching a healthy application is surfaced as unavailable in the landing page.
 
@@ -263,3 +263,19 @@ An example successful status after completion follows.
 ```
 
 GET returns `READY` for an eligible revision and `SKIPPED` with `EMPTY_CONVERSATION`, `INSUFFICIENT_CONTENT`, or `CONSENT_REQUIRED` when analysis is unavailable. Missing permission on POST returns 403 with `ANALYSIS_CONSENT_REQUIRED`. Throttled or queued-at-capacity requests return 429 with `Retry-After`. Poll GET while processing. Recoverable provider or lease failures appear as `FAILED` with a safe reason. Only a completed current revision carries an insight. [Conversation analysis details](conversation-analysis.md)
+
+## Weekly reports
+
+All requests require a bearer JWT and report ownership. Private responses use `Cache-Control: no-store`. Current privacy acknowledgement is required for saved reports. Availability can return `CONSENT_REQUIRED` to explain the next action.
+
+| Method and path | Result |
+| --- | --- |
+| `GET /api/v1/reports/weekly/availability` | Latest completed week and availability status, without report content. |
+| `POST /api/v1/reports/weekly/generate` | Request the latest completed week with `{}`, or choose a Monday with `{"weekStart":"2026-12-14"}` within the latest eight completed weeks. |
+| `GET /api/v1/reports/weekly?page=0&size=10` | Report metadata ordered from newest to oldest. Maximum page size is 30. |
+| `GET /api/v1/reports/weekly/{id}` | Current status, period, permitted statistics, narrative and structured feedback. |
+| `POST /api/v1/reports/weekly/{id}/retry` | Explicitly retry an allowed partial or failed report or regenerate a stale snapshot. |
+| `PUT /api/v1/reports/weekly/{id}/feedback` | Upsert a vote such as `{"helpful":true,"reason":"RELEVANT"}`. The reason is optional. |
+| `POST /api/v1/reports/weekly/{id}/events` | Return 204 for a valid `{"type":"OPENED"}` or `{"type":"ENGAGED"}` event on an available report. |
+
+Queued generation returns 202. An existing or insufficient-data result returns 200. Empty periods have no report ID. Requests return 404 for missing or foreign reports, 403 for unacknowledged privacy, and 429 with `Retry-After` when retry cooldowns, throttling, or queue capacity apply. Feedback and engagement require a readable report. Stale reports return status metadata with their earlier content removed. [Weekly reporting rules](weekly-reports.md)

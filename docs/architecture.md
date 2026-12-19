@@ -32,7 +32,7 @@ The fixed-window login and registration limiter uses the socket peer address and
 
 ## Planned boundaries
 
-Future reports will live within the monolith. [Database schema](database-schema.md)
+Future monthly reports and notification delivery will live within the monolith. [Database schema](database-schema.md)
 
 ## Chat and conversations
 
@@ -43,6 +43,10 @@ The `insights` package analyzes user-authored messages on explicit request, with
 ## Daily mood tracking
 
 The `moods` package owns the Hibernate mood entry mapping, authenticated daily saves, deletion, paginated history, and deterministic aggregate calculations. Mood writes serialize against timezone changes, privacy changes, and account deletion using the existing user-row lock. The reusable summary service reads dates and scores only. The React dashboard and mood workspace share the daily check-in component. [Mood tracking](mood-tracking.md)
+
+## Weekly reports
+
+The `reports` package aggregates existing mood summaries and period-confined insights, claims a weekly report under the account lock, and dispatches optional Groq narrative generation through a bounded worker. Flyway V3 adds snapshot metadata and source-invalidation triggers. Routes provide availability, generation, history, detail, retry, feedback, and narrow engagement events. [Weekly reporting](weekly-reports.md)
 
 ## Preferences and privacy
 

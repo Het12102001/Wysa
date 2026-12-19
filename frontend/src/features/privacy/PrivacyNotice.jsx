@@ -6,12 +6,13 @@ export default function PrivacyNotice({ version }) {
         <p>This prototype notice requires review before public onboarding.</p>
         <p>MindReflect AI stores your account details, preferences, consent choices, and sign-in session records.
           Conversations and manual mood entries are saved to your account. Mood scores and optional notes are used for your
-          check-in history and mood statistics. Optional reflection reports are planned.</p>
+          check-in history and mood statistics. Weekly reflections are available on request.</p>
         <p>If you allow AI processing and send a chat message, its text and a limited history from that conversation
           are sent to Groq, an external AI provider. Avoid sharing identifying details or credentials.
           When you explicitly request an insight with conversation analysis enabled, Groq receives a limited selection of your own
-          messages from that conversation. Report generation is a separate choice. Report and notification preferences control
-          which features you want when the required consent is in place.</p>
+          messages from that conversation. When you request a weekly reflection with report generation enabled, Groq receives a
+          limited selection of eligible conversation insights. Mood statistics are calculated in the application. Report and
+          notification preferences control which features you want when the required consent is in place.</p>
         <p>You can withdraw optional consent in Settings. Withdrawal stops future processing that relies on that choice
           and removes affected derived insights or reports. Your original conversations and mood entries remain available.</p>
         <p>Deleting your account removes associated records from the active database. Backup deletion timelines and

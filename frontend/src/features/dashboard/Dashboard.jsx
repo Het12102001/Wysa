@@ -4,6 +4,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import { Brand } from '../auth/AuthLayout.jsx'
 import DashboardMood from '../mood/DashboardMood.jsx'
+import DashboardWeeklyReport from '../reports/DashboardWeeklyReport.jsx'
 import { getConsent } from '../privacy/privacyApi.js'
 
 export default function Dashboard() {
@@ -68,12 +69,14 @@ export default function Dashboard() {
             <h1 className="break-words font-serif text-4xl tracking-tight">Welcome, {profile?.name ?? user.name}</h1>
             <p className="mt-4 leading-relaxed text-[#48584e]">Start a reflection or return to a conversation.</p>
             <Link to="/chat" className="workspace-action mt-4">Start a conversation</Link>
+            <DashboardWeeklyReport />
             <DashboardMood />
           </>
         )}
         {notice && <p role="alert" className="registration-notice mt-5">{notice}</p>}
         <nav aria-label="Workspace" className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
           <Link to="/mood" className="registration-home">Mood</Link>
+          <Link to="/reports/weekly" className="registration-home">Reports</Link>
           <Link to="/chat" className="registration-home">Chat</Link>
           <Link to="/settings" className="registration-home">Settings</Link>
           <button type="button" className="registration-home" onClick={signOut} disabled={pending}>

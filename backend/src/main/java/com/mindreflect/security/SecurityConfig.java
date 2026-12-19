@@ -55,6 +55,13 @@ class SecurityConfig {
     private static final String TODAY_MOOD = MOODS + "/today";
     private static final String MOOD_SUMMARY = MOODS + "/summary";
     private static final String MOOD_ENTRY = MOODS + "/{id}";
+    private static final String WEEKLY = "/api/v1/reports/weekly";
+    private static final String WEEKLY_AVAILABILITY = WEEKLY + "/availability";
+    private static final String WEEKLY_GENERATE = WEEKLY + "/generate";
+    private static final String WEEKLY_DETAIL = WEEKLY + "/{id}";
+    private static final String WEEKLY_RETRY = WEEKLY_DETAIL + "/retry";
+    private static final String WEEKLY_FEEDBACK = WEEKLY_DETAIL + "/feedback";
+    private static final String WEEKLY_EVENTS = WEEKLY_DETAIL + "/events";
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -89,7 +96,14 @@ class SecurityConfig {
                 patterns.matcher(HttpMethod.GET, TODAY_MOOD),
                 patterns.matcher(HttpMethod.PUT, TODAY_MOOD),
                 patterns.matcher(HttpMethod.GET, MOOD_SUMMARY),
-                patterns.matcher(HttpMethod.DELETE, MOOD_ENTRY));
+                patterns.matcher(HttpMethod.DELETE, MOOD_ENTRY),
+                patterns.matcher(HttpMethod.GET, WEEKLY),
+                patterns.matcher(HttpMethod.GET, WEEKLY_AVAILABILITY),
+                patterns.matcher(HttpMethod.POST, WEEKLY_GENERATE),
+                patterns.matcher(HttpMethod.GET, WEEKLY_DETAIL),
+                patterns.matcher(HttpMethod.POST, WEEKLY_RETRY),
+                patterns.matcher(HttpMethod.PUT, WEEKLY_FEEDBACK),
+                patterns.matcher(HttpMethod.POST, WEEKLY_EVENTS));
 
         return http
                 .cors(cors -> cors.configurationSource(corsSource(origins)))
@@ -153,6 +167,13 @@ class SecurityConfig {
         source.registerCorsConfiguration(TODAY_MOOD, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PUT));
         source.registerCorsConfiguration(MOOD_SUMMARY, corsPolicy(origins, false, HttpMethod.GET));
         source.registerCorsConfiguration(MOOD_ENTRY, corsPolicy(origins, false, HttpMethod.DELETE));
+        source.registerCorsConfiguration(WEEKLY, corsPolicy(origins, false, HttpMethod.GET));
+        source.registerCorsConfiguration(WEEKLY_AVAILABILITY, corsPolicy(origins, false, HttpMethod.GET));
+        source.registerCorsConfiguration(WEEKLY_GENERATE, corsPolicy(origins, false, HttpMethod.POST));
+        source.registerCorsConfiguration(WEEKLY_DETAIL, corsPolicy(origins, false, HttpMethod.GET));
+        source.registerCorsConfiguration(WEEKLY_RETRY, corsPolicy(origins, false, HttpMethod.POST));
+        source.registerCorsConfiguration(WEEKLY_FEEDBACK, corsPolicy(origins, false, HttpMethod.PUT));
+        source.registerCorsConfiguration(WEEKLY_EVENTS, corsPolicy(origins, false, HttpMethod.POST));
         for (String path : SESSION_PATHS) {
             source.registerCorsConfiguration(path, corsPolicy(origins, true, HttpMethod.POST));
         }

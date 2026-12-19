@@ -29,11 +29,14 @@ These authorization checks apply to feature entry points.
 | External AI chat | Privacy acknowledgement and AI processing |
 | Save or update manual mood | Privacy acknowledgement |
 | Conversation insight extraction | Privacy acknowledgement, AI processing, and conversation analysis |
-| AI-generated reports | Privacy acknowledgement, AI processing, conversation analysis, and report generation |
+| On-demand mood-only weekly statistics | Privacy acknowledgement |
+| AI-generated weekly reports | Privacy acknowledgement, AI processing, conversation analysis, and report generation |
 | Scheduled reports | All AI-generated report requirements and the corresponding weekly or monthly preference |
 | Optional notifications | The notification preference and any checks required by the originating feature |
 
 The backend exposes `ConsentService` checks and `PreferencesService.allowsOptionalNotifications`. Future workers must recheck before work starts, immediately before every external AI request, and before publishing or persisting results. For persistence, acquire the same user-row lock and check consent in the write transaction. Discard results when permission is no longer valid. Design pending job cancellation and in-flight external calls in their feature milestones.
+
+Weekly narrative generation sends a bounded selection of period-attributed structured conversation insights to Groq. The application computes mood statistics and keeps them separate from the provider request. Source mutations invalidate derived snapshots and clear report content. Feedback offers fixed reasons and stays in the application database. [Weekly reporting](weekly-reports.md)
 
 ## Withdrawal and account deletion
 

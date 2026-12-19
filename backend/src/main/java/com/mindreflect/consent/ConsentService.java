@@ -127,6 +127,21 @@ public class ConsentService {
         require(allowsReportGeneration(userId));
     }
 
+    public WeeklyAuthorization weeklyAuthorization(UUID userId) {
+        Map<ConsentType, ConsentEvent> current = latest(userId);
+        var status = toStatus(current);
+        if (!granted(status, PRIVACY_POLICY)) return null;
+        Instant privacy = current.get(PRIVACY_POLICY).createdAt();
+        return allowed(status, REPORT_GENERATION)
+                ? new WeeklyAuthorization(privacy, current.get(AI_PROCESSING).createdAt(),
+                        current.get(CONVERSATION_ANALYSIS).createdAt(), current.get(REPORT_GENERATION).createdAt())
+                : new WeeklyAuthorization(privacy, null, null, null);
+    }
+
+    public record WeeklyAuthorization(Instant privacy, Instant ai, Instant analysis, Instant reports) {
+        public boolean allowsInsights() { return reports != null; }
+    }
+
     private Map<ConsentType, ConsentEvent> latest(UUID userId) {
         Map<ConsentType, ConsentEvent> latest = new EnumMap<>(ConsentType.class);
         events.findLatestByType(userId).forEach(event -> latest.put(event.type(), event));

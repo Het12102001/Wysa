@@ -34,6 +34,11 @@ public class MoodSummaryService {
     @Transactional(readOnly = true)
     public MoodSummaryResponse summarize(UUID authorizedUser, LocalDate start, LocalDate end) {
         ZoneId zone = ZoneId.of(preferences.get(authorizedUser).timezone());
+        return summarizeInZone(authorizedUser, start, end, zone);
+    }
+
+    @Transactional(readOnly = true)
+    public MoodSummaryResponse summarizeInZone(UUID authorizedUser, LocalDate start, LocalDate end, ZoneId zone) {
         return calculate(authorizedUser, new MoodPeriod(start, end), zone, LocalDate.ofInstant(clock.instant(), zone));
     }
 

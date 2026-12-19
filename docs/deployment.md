@@ -43,4 +43,6 @@ For manual mood tracking, grant the runtime role `SELECT`, `INSERT`, `UPDATE`, a
 
 Conversation analysis also needs runtime `INSERT` and `UPDATE` on `mindreflect.chat_insights`, in addition to the existing `SELECT` and `DELETE` grants. Run Flyway V2 using the migration login before admitting runtime traffic. [Conversation analysis](conversation-analysis.md)
 
-Flyway V1 and V2 and authentication are verified locally. Supabase provisioning, production migrations, and deployed browser verification are pending.
+Weekly reporting requires `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `mindreflect.reports` and `mindreflect.report_feedback`. Flyway V3 installs source-invalidation triggers that run with the triggering runtime role's privileges. Apply the existing runtime grants for reports before enabling writes to sources on the upgraded deployment. [Weekly reporting](weekly-reports.md)
+
+Flyway V1 through V3 and authentication are verified locally. Supabase provisioning, production migrations, and deployed browser verification are pending.

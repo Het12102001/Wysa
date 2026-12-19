@@ -134,6 +134,8 @@ The composite FK references `messages(conversation_id, id)`. Flyway V2 adds the 
 
 The end date must be on or after the start date. A week starts Monday and covers seven calendar days. A month starts on the first and covers the entire month, including leap years. Unique `(user_id, report_type, period_start, period_end)` keys reports to their period. Unique `(user_id, id)` supports ownership checks. Lookup indexes cover `(user_id, report_type, period_start DESC)`, `(status, next_retry_at)`, and `(status, processing_started_at)`.
 
+Flyway V3 adds `schema_version`, `source_fingerprint`, `includes_conversations`, `source_conversations`, `narrative`, and `returned_at`. Weekly reports use the existing `statistics` JSONB object, processing lease fields, and feedback table. The status constraint includes PARTIAL and STALE. Source mutation triggers scrub affected live weekly snapshots while preserving their report identity. [Weekly reporting](weekly-reports.md)
+
 ### notifications
 
 | Column | Type | Rules and defaults |
