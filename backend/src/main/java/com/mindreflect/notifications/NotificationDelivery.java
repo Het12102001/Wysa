@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.mindreflect.consent.ConsentService;
+import com.mindreflect.analytics.ProductAnalytics;
 import com.mindreflect.notifications.NotificationEmailProvider.Message;
 import com.mindreflect.notifications.NotificationEmailProvider.Outcome;
 import com.mindreflect.notifications.NotificationSchedule.Period;
@@ -24,14 +25,19 @@ class NotificationDelivery {
     private final ReportDeliveryAccess reports;
     private final NotificationEmailProvider email;
     private final Clock clock;
+    private final NotificationEvents events;
+    private final ProductAnalytics analytics;
 
     NotificationDelivery(NotificationRepository rows, ConsentService consent,
-            ReportDeliveryAccess reports, NotificationEmailProvider email, Clock clock) {
+            ReportDeliveryAccess reports, NotificationEmailProvider email, Clock clock, NotificationEvents events,
+            ProductAnalytics analytics) {
         this.rows = rows;
         this.consent = consent;
         this.reports = reports;
         this.email = email;
         this.clock = clock;
+        this.events = events;
+        this.analytics = analytics;
     }
 
     @Transactional
@@ -49,17 +55,19 @@ class NotificationDelivery {
         var periods = plan.due().stream().filter(period -> eligible(owner, period)).toList();
         if (periods.isEmpty()) return;
         if (settings.email() && !emailEnabled) {
-            for (var period : periods) NotificationEvents.record("suppressed", period.cadence(), "EMAIL", "UNAVAILABLE");
+            for (var period : periods) events.record("suppressed", period.cadence(), "EMAIL", "UNAVAILABLE");
         }
         if (!settings.inApp() && !emailEnabled) return;
         UUID group = emailEnabled ? UUID.randomUUID() : null;
         for (int index = 0; index < periods.size(); index++) {
             var period = periods.get(index);
+            if (settings.inApp()) events.record("eligible", period.cadence(), "IN_APP", "ELIGIBLE");
+            if (emailEnabled) events.record("eligible", period.cadence(), "EMAIL", "ELIGIBLE");
             boolean leader = emailEnabled && index == 0;
             UUID id = leader ? group : UUID.randomUUID();
             if (rows.insert(owner, id, period, now, settings.inApp(), group, leader)) {
-                NotificationEvents.record("created", period.cadence(), "ALL", "AVAILABLE");
-                if (settings.inApp()) NotificationEvents.record("available", period.cadence(), "IN_APP", "PUBLISHED");
+                events.record("created", period.cadence(), "ALL", "AVAILABLE");
+                if (settings.inApp()) events.record("available", period.cadence(), "IN_APP", "PUBLISHED");
             }
         }
     }
@@ -67,11 +75,12 @@ class NotificationDelivery {
     private boolean eligible(UUID owner, Period period) {
         if (rows.exists(owner, period)) return false;
         var report = reports.resolve(owner, period.cadence(), period.start());
+        if (report.available()) analytics.report(owner, period.cadence().name(), period.start(), ProductAnalytics.Stage.ELIGIBLE);
         if (!report.available() || report.opened()) {
-            NotificationEvents.record("suppressed", period.cadence(), "ALL", report.opened() ? "ALREADY_OPENED" : "UNAVAILABLE");
+            events.record("suppressed", period.cadence(), "ALL", report.opened() ? "ALREADY_OPENED" : "UNAVAILABLE");
             return false;
         }
-        NotificationEvents.record("eligible", period.cadence(), "ALL", "ELIGIBLE");
+        events.record("eligible", period.cadence(), "ALL", "ELIGIBLE");
         return true;
     }
 
@@ -102,7 +111,7 @@ class NotificationDelivery {
         }
         if (leader.emailAttempts >= MAX_ATTEMPTS) {
             rows.updateEmail(id, uncertain ? "UNCERTAIN" : "FAILED", null, uncertain);
-            NotificationEvents.record("email_failed", cadence, "EMAIL", uncertain ? "UNCERTAIN" : "ATTEMPTS_EXHAUSTED");
+            events.record("email_failed", cadence, "EMAIL", uncertain ? "UNCERTAIN" : "ATTEMPTS_EXHAUSTED");
             return null;
         }
         var token = rows.claimEmail(id, now.plus(LEASE), uncertain);
@@ -132,7 +141,7 @@ class NotificationDelivery {
                 && next.isBefore(job.created().plus(NotificationSchedule.CATCH_UP));
         String state = outcome == Outcome.ACCEPTED ? "ACCEPTED" : retry ? "RETRYABLE" : uncertain ? "UNCERTAIN" : "FAILED";
         if (rows.finishEmail(job.id(), job.token(), state, retry ? next : null, uncertain)) {
-            NotificationEvents.record(outcome == Outcome.ACCEPTED ? "email_accepted" : "email_failed",
+            events.record(outcome == Outcome.ACCEPTED ? "email_accepted" : "email_failed",
                     job.cadence(), "EMAIL", outcome == Outcome.UNCERTAIN && retry ? "UNCERTAIN_RETRY" : state);
         }
     }
@@ -148,7 +157,7 @@ class NotificationDelivery {
                 && job.attempt() < MAX_ATTEMPTS;
         String state = defer ? "RETRYABLE" : job.uncertain() ? "UNCERTAIN" : "SUPPRESSED";
         if (rows.finishEmail(job.id(), job.token(), state, defer ? next : null, job.uncertain())) {
-            NotificationEvents.record("suppressed", job.cadence(), "EMAIL", state);
+            events.record("suppressed", job.cadence(), "EMAIL", state);
         }
     }
 
@@ -173,8 +182,11 @@ class NotificationDelivery {
 
     private void suppress(UUID id, String cadence, boolean uncertain) {
         rows.updateEmail(id, uncertain ? "UNCERTAIN" : "SUPPRESSED", null, uncertain);
-        NotificationEvents.record("suppressed", cadence, "EMAIL", uncertain ? "UNCERTAIN" : "INELIGIBLE");
+        events.record("suppressed", cadence, "EMAIL", uncertain ? "UNCERTAIN" : "INELIGIBLE");
     }
+
+    void emailAttempted(Job job) { events.record("email_attempted", job.cadence(), "EMAIL", "DISPATCHED"); }
+    void heartbeat(boolean healthy) { events.heartbeat(healthy); }
 
     record Job(UUID owner, UUID id, UUID token, String cadence, int attempt, Instant created,
                boolean uncertain, Message message) {

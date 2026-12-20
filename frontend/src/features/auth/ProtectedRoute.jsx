@@ -21,6 +21,6 @@ export default function ProtectedRoute({ children }) {
       </main>
     )
   }
-  const resume = notificationReturn(pathname, search, hash)
+  const resume = pathname === '/admin' || pathname.startsWith('/admin/') ? '/admin' : notificationReturn(pathname, search, hash)
   return status === 'authenticated' ? children : <Navigate to="/login" replace state={resume ? { resume } : undefined} />
 }

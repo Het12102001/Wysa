@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "emotionalSignals", "themes", "positiveMoments", "challenges", "copingStrategies", "goals", "summary", "summaryEvidence", "evidenceQuality"],
+  "properties": {
+    "schemaVersion": { "type": "integer" },
+    "emotionalSignals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["emotion", "intensity", "evidence"],
+        "properties": {
+          "emotion": { "type": "string", "enum": ["JOY", "SADNESS", "STRESS", "ANXIETY", "ANGER", "FRUSTRATION", "CALM", "HOPE", "GRATITUDE", "LONELINESS", "OVERWHELM", "NEUTRAL", "OTHER"] },
+          "intensity": { "type": "string", "enum": ["LOW", "MODERATE", "HIGH", "UNKNOWN"] },
+          "evidence": { "type": "string" }
+        }
+      }
+    },
+    "themes": { "$ref": "#/$defs/evidenceItems" },
+    "positiveMoments": { "$ref": "#/$defs/evidenceItems" },
+    "challenges": { "$ref": "#/$defs/evidenceItems" },
+    "copingStrategies": { "$ref": "#/$defs/evidenceItems" },
+    "goals": { "$ref": "#/$defs/evidenceItems" },
+    "summary": { "type": "string" },
+    "summaryEvidence": { "type": "array", "items": { "type": "string" } },
+    "evidenceQuality": { "type": "string", "enum": ["LIMITED", "MODERATE", "STRONG"] }
+  },
+  "$defs": {
+    "evidenceItems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "evidence"],
+        "properties": { "text": { "type": "string" }, "evidence": { "type": "string" } }
+      }
+    }
+  }
+}

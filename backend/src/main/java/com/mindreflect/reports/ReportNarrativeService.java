@@ -81,7 +81,8 @@ class ReportNarrativeService {
             if (recurring) recurringRefs.add(source.ref());
         }
         if (refs.isEmpty()) throw new InvalidNarrative();
-        String reply = groq.completeJson(List.of(system, new ProviderMessage("user", json.writeValueAsString(entries))));
+        String reply = groq.completeJson(List.of(system, new ProviderMessage("user", json.writeValueAsString(entries))),
+                GroqClient.Structure.REPORT_REFLECTION);
         return validate(cadence, reply, refs, recurringRefs);
     }
 

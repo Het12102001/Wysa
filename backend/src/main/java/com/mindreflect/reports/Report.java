@@ -173,6 +173,7 @@ class Report {
     boolean record(ReportView.Status expected) { return status == expected; }
 
     boolean wasOpened() { return openedAt != null; }
+    boolean hasNarrative() { return narrative != null; }
 
     String mark(ReportEvents.Event event, Instant now) {
         if (event == ReportEvents.Event.OPENED) {

@@ -1,11 +1,60 @@
 @import "tailwindcss";
+@import "./components/app-frame.css";
+@import "./features/auth/auth.css";
+@import "./features/privacy/workspace.css";
+@import "./features/mood/mood.css";
+@import "./features/reports/weekly.css";
+@import "./features/reports/monthly.css";
+@import "./features/notifications/notifications.css";
+@import "./features/dashboard/dashboard.css";
+@import "./features/chat/chat.css";
+@import "./features/admin/admin.css";
 
 :root {
+  --app-bg: #f5f8f5;
+  --app-ink: #192d29;
+  --app-muted: #526760;
+  --app-accent: #23634f;
+  --app-accent-hover: #194c3d;
+  --app-soft: #e7f1e9;
+  --app-line: #dce7df;
+  --app-control-line: #a9bdb0;
+  --app-surface: #fff;
+  --app-rail: #173731;
+  --app-rail-active: #31584c;
+  --app-focus: #2d7c65;
+  --app-card-radius: 1rem;
+  --app-control-radius: .65rem;
   font-family: "Segoe UI", system-ui, sans-serif;
-  color: #23362d;
-  background: #f5f2e9;
+  color: var(--app-ink);
+  background: var(--app-bg);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
+}
+
+.workspace-skip {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 10;
+  margin: 0;
+  clip-path: inset(50%);
+}
+
+.workspace-skip:focus {
+  clip-path: none;
+  padding: .6rem .9rem;
+  border-radius: var(--app-control-radius);
+  color: #fff;
+  background: var(--app-rail);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .site-header {
@@ -38,29 +87,33 @@
   font-weight: 500;
 }
 
-.hero {
-  padding-block: clamp(2.5rem, 6vw, 6rem);
-}
-
-.hero-copy h1 {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(3.25rem, 7.2vw, 7.5rem);
-  font-weight: 400;
-  line-height: 0.98;
-  letter-spacing: -0.065em;
-}
-
-.hero-copy em {
-  color: #486b55;
-  font-weight: 400;
-}
-
-.intro {
-  max-width: 30rem;
-  margin-top: 1.75rem;
-  color: #48584e;
-  font-size: clamp(1rem, 1.4vw, 1.15rem);
-  line-height: 1.7;
+.landing-shell { width: min(100%, 85rem); min-height: 100svh; margin-inline: auto; padding-inline: clamp(1.2rem, 5vw, 4.5rem); }
+.landing-top { display: flex; align-items: center; justify-content: space-between; min-height: 4.8rem; border-bottom: 1px solid #dce7df; }
+.landing-brand { display: flex; gap: .65rem; align-items: center; }
+.landing-brand .brand-mark { border-radius: .68rem; }
+.landing-sign-in, .landing-primary { min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; gap: .48rem; border-radius: .65rem; padding: .52rem .8rem; font-size: .9rem; font-weight: 710; }
+.landing-sign-in { border: 1px solid #d4e2d9; color: #244a3d; background: #fff; }
+.landing-sign-in:hover { background: #e6f0e9; }
+.landing-hero { display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); align-items: center; gap: clamp(1.15rem, 4.5vw, 4rem); padding-block: clamp(1.75rem, 4vw, 3.7rem); }
+.landing-hero h1 { color: #1b322b; font-family: Georgia, "Times New Roman", serif; font-size: clamp(3.1rem, 6.5vw, 6.45rem); line-height: .96; font-weight: 400; letter-spacing: -.07em; }
+.landing-hero em { color: #2c684f; }
+.landing-hero p { max-width: 26rem; margin-top: 1.15rem; color: #465f54; line-height: 1.62; font-size: clamp(.99rem, 1.4vw, 1.16rem); }
+.landing-primary { margin-top: 1.25rem; color: #fff; background: #245e4c; }
+.landing-primary:hover { background: #194435; }
+.landing-photo { min-height: 23rem; aspect-ratio: 1.34; border-radius: 1.45rem; background: #325448 url('./assets/alpine-dawn.jpg') 59% center / cover; box-shadow: 0 15px 40px #17372c18; }
+.landing-features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.landing-features li { display: flex; gap: .7rem; align-items: flex-start; padding: .95rem; border: 1px solid #dce7df; border-radius: .9rem; background: #fff; }
+.landing-features li > span { display: grid; place-items: center; flex: none; width: 2.45rem; height: 2.45rem; border-radius: .65rem; background: #e3efe6; color: #286048; }
+.landing-features li:nth-child(2) > span { background: #f8ead2; color: #795527; }
+.landing-features li:nth-child(3) > span { background: #eee7f4; color: #64517a; }
+.landing-features h2 { font-size: .97rem; font-weight: 720; }
+.landing-features p { margin-top: .15rem; font-size: .85rem; color: #496256; }
+.landing-footer { padding-bottom: 1.2rem; }
+@media (max-width: 48rem) {
+  .landing-top { min-height: 4.2rem; }
+  .landing-hero { grid-template-columns: 1fr; }
+  .landing-photo { min-height: 12rem; aspect-ratio: 1.55; }
+  .landing-features { grid-template-columns: 1fr; }
 }
 
 .connection {
@@ -117,54 +170,4 @@
 .retry-button:focus-visible {
   outline: 2px solid #244333;
   outline-offset: 3px;
-}
-
-.reflection-art {
-  position: relative;
-  width: 100%;
-  min-height: 17rem;
-  aspect-ratio: 1.12;
-  overflow: hidden;
-  isolation: isolate;
-  border-radius: 1.75rem;
-  background:
-    radial-gradient(ellipse at 72% 10%, #bac599 0%, transparent 52%),
-    radial-gradient(ellipse at 18% 90%, #304d3e 12%, transparent 72%),
-    linear-gradient(145deg, #759074, #3d614f 86%);
-}
-
-.reflection-art::before,
-.reflection-art::after {
-  position: absolute;
-  inset: 0;
-  content: "";
-  pointer-events: none;
-}
-
-.reflection-art::before {
-  background: radial-gradient(ellipse at 49% 55%, #e7edbf55, transparent 68%);
-}
-
-.reflection-art::after {
-  box-shadow: inset 0 0 0 1px #253d3540;
-  border-radius: inherit;
-  background: repeating-linear-gradient(112deg, transparent 0 2px, #e6ead60d 2px 3px);
-}
-
-.reflection-ripple {
-  position: absolute;
-  top: 49%;
-  left: 51%;
-  width: 63%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%) rotate(-24deg) scaleY(0.83);
-  border: 1px solid #e2ecd09c;
-  border-radius: 50%;
-  background: radial-gradient(circle, #e7edbb83, #a7be9626 33%, #ebf3d01f 69%, #f0f5da55);
-  box-shadow:
-    0 0 0 0.9rem #eaf2d319, 0 0 0 calc(0.9rem + 1px) #eaf2d35e,
-    0 0 0 1.8rem #eaf2d315, 0 0 0 calc(1.8rem + 1px) #eaf2d34d,
-    0 0 0 2.7rem #eaf2d310, 0 0 0 calc(2.7rem + 1px) #eaf2d33b,
-    0 0 0 3.6rem #eaf2d30b, 0 0 0 calc(3.6rem + 1px) #eaf2d32d,
-    0 0 0 4.5rem #eaf2d308, 0 0 0 calc(4.5rem + 1px) #eaf2d326;
 }

@@ -1,0 +1,24 @@
+.dashboard-heading { margin-bottom: 1.4rem; }
+.dashboard-reflect { display: flex; align-items: center; min-height: 17rem; padding: clamp(1.3rem, 4vw, 2.2rem); border-radius: 1.25rem; color: #fff; background: linear-gradient(90deg, #132f28 0%, #132f28ef 36%, #132f28a3 63%, #132f281a 100%), #1e3c32 url('../../assets/alpine-dawn.jpg') center 56% / cover; }
+.dashboard-reflect-icon { display: grid; place-items: center; width: 2.55rem; height: 2.55rem; background: #dceede; color: #224839; border-radius: .68rem; margin-bottom: 1rem; }
+.dashboard-reflect h2 { max-width: 23rem; font-size: clamp(1.68rem, 3.4vw, 2.6rem); font-weight: 650; letter-spacing: -.052em; line-height: 1.12; }
+.dashboard-reflect p { margin-top: .55rem; max-width: 23rem; color: #e7f3e9; }
+.dashboard-cta { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .65rem; margin-top: 1rem; padding: .6rem .85rem; background: #dceede; color: #204236; font-weight: 750; font-size: .89rem; border-radius: .64rem; }
+.dashboard-cta:hover { background: #fff; }
+.dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; gap: 1.35rem; margin-top: 1.55rem; }
+.dashboard-reports { display: grid; gap: .75rem; }
+.dashboard-reports > h2 { font-size: 1.14rem; font-weight: 730; }
+.dashboard-reports .weekly-dashboard { display: grid; margin: 0; gap: .38rem; padding: 1rem 1.2rem; background: #fff; border-color: var(--app-line); }
+.dashboard-report-heading { display: flex; align-items: center; gap: .65rem; }
+.dashboard-report-icon { display: grid; flex: none; width: 2.45rem; height: 2.45rem; place-items: center; border-radius: .62rem; background: #e1eee7; color: #285e49; }
+.dashboard-report-icon.monthly { background: #faecd5; color: #785522; }
+.dashboard-reports .weekly-dashboard h2 { font: inherit; font-weight: 720; font-size: 1.06rem; }
+.dashboard-reports .weekly-actions { width: fit-content; margin-top: .35rem; }
+.dashboard-reports .weekly-date { color: #315a4b; font-size: .79rem; font-weight: 550; }
+.dashboard-sign-out { display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; color: #e7efe9; font-size: .85rem; padding: .28rem .38rem; }
+.dashboard-sign-out:hover { color: #fff; text-decoration: underline; text-underline-offset: .22em; }
+@media (max-width: 68rem) { .dashboard-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 52rem) {
+  .dashboard-cta { margin-top: .85rem; }
+  .dashboard-reflect { min-height: 15rem; background-image: linear-gradient(90deg, #142c25f7, #142c25ae), url('../../assets/alpine-dawn.jpg'); }
+}

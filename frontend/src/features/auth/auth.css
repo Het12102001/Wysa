@@ -13,9 +13,9 @@
   margin: clamp(1.75rem, 4.5vw, 3.75rem) auto;
   max-width: 67rem;
   overflow: hidden;
-  border: 1px solid #dedfd2;
-  border-radius: 1.5rem;
-  background: #fbfaf5;
+  border: 1px solid var(--app-line);
+  border-radius: 1.3rem;
+  background: var(--app-surface);
   box-shadow: 0 18px 60px #3042370d;
 }
 
@@ -31,9 +31,8 @@
 }
 
 .registration-panel h1 {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(2rem, 4vw, 3.4rem);
-  font-weight: 400;
+  font-size: clamp(2rem, 4vw, 3.05rem);
+  font-weight: 720;
   line-height: 1.05;
   letter-spacing: -0.055em;
 }
@@ -66,10 +65,10 @@
   width: 100%;
   min-height: 2.85rem;
   padding: 0.55rem 0.8rem;
-  border: 1px solid #c7cec2;
-  border-radius: 0.65rem;
-  color: #23362d;
-  background: #fffefb;
+  border: 1px solid var(--app-control-line);
+  border-radius: var(--app-control-radius);
+  color: var(--app-ink);
+  background: var(--app-surface);
 }
 
 .registration-field input[aria-invalid="true"] {
@@ -147,15 +146,15 @@
   min-height: 3rem;
   margin-top: 0.25rem;
   padding: 0.65rem 1rem;
-  border-radius: 0.65rem;
-  color: #fffef6;
-  background: #30543f;
+  border-radius: var(--app-control-radius);
+  color: #fff;
+  background: var(--app-accent);
   font-weight: 650;
   cursor: pointer;
 }
 
 .registration-submit:hover:not(:disabled) {
-  background: #244333;
+  background: var(--app-accent-hover);
 }
 
 .registration-submit:disabled {
@@ -207,7 +206,7 @@
 
   .registration-photo {
     display: block;
-    background: #738470 url("../../assets/registration-lake.jpg") center / cover;
+    background: #738470 url("../../assets/alpine-dawn.jpg") 63% center / cover;
   }
 }
 

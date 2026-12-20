@@ -29,10 +29,12 @@ class NotificationScheduler {
 
     @Scheduled(fixedDelayString = "${app.notifications.scan-interval}", initialDelayString = "${app.notifications.scan-interval}")
     void scan() {
+        boolean healthy = true;
         for (var owner : rows.dueOwners(clock.instant(), 100)) {
             try {
                 delivery.process(owner);
             } catch (RuntimeException failure) {
+                healthy = false;
                 LOG.warn("report_reminder_processing_error type={}", failure.getClass().getSimpleName());
             }
         }
@@ -44,12 +46,14 @@ class NotificationScheduler {
                     delivery.cancel(job);
                     continue;
                 }
-                NotificationEvents.record("email_attempted", job.cadence(), "EMAIL", "DISPATCHED");
+                delivery.emailAttempted(job);
                 delivery.finish(job, email.send(job.message()));
             } catch (RuntimeException failure) {
+                healthy = false;
                 LOG.warn("report_email_processing_error type={}", failure.getClass().getSimpleName());
             }
         }
+        delivery.heartbeat(healthy);
     }
 
     @Scheduled(fixedDelayString = "PT15M", initialDelayString = "PT15M")

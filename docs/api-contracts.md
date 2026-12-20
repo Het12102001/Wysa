@@ -3,10 +3,12 @@
 | State | Surface | Contract |
 | --- | --- | --- |
 | Implemented | `GET /actuator/health` | Public health status, HTTP 200 and `{"status":"UP"}` while healthy. The endpoint responds with HTTP 503 and `{"status":"DOWN"}` when Spring reports the application or database as down. |
-| Implemented | `POST /api/v1/auth/register` | Public account creation. Returns HTTP 201 and a safe account response. |
+| Implemented | `POST /api/v1/auth/register` | Public registration. Returns the same HTTP 201 receipt for a new or already registered address. |
 | Implemented | `POST /api/v1/auth/login` | Returns an access token and sets the refresh cookie. |
 | Implemented | `POST /api/v1/auth/refresh` | Rotates the refresh cookie and returns a new access token. |
-| Implemented | `POST /api/v1/auth/logout` | Revokes the current refresh family, clears the cookie, and returns HTTP 204. |
+| Implemented | `POST /api/v1/auth/logout` | Revokes access and refresh tokens for the current session family, clears the cookie, and returns HTTP 204. |
+| Implemented | `GET, POST /api/v1/users/me/email-verification` | Reads the signed-in account's verification status or requests a verification email. |
+| Implemented | `POST /api/v1/auth/verify-email` | Consumes an unexpired link token and verifies the bound account address. |
 | Implemented | `GET /api/v1/users/me` | Returns the active account represented by the bearer JWT. |
 | Implemented | `GET /api/v1/users/me/preferences` | Reads the authenticated account's preferences. |
 | Implemented | `PUT /api/v1/users/me/preferences` | Validates and replaces the four preference values. |
@@ -37,15 +39,11 @@ Send `POST /api/v1/auth/register` with `Content-Type: application/json`, `X-Mind
 }
 ```
 
-HTTP 201 Created returns only the new account's public fields.
+HTTP 201 Created returns a generic receipt. The matching response for an existing address leaves that account intact.
 
 ```json
 {
-  "id": "c60270c0-174a-4d5c-b870-fd46aadc48e1",
-  "name": "Test User",
-  "email": "test@example.com",
-  "role": "USER",
-  "message": "Registration successful"
+  "message": "Registration request received."
 }
 ```
 
@@ -74,11 +72,16 @@ The request accepts only these three fields. The browser validates password conf
 | --- | --- | --- |
 | 400 | `VALIDATION_ERROR` | Required or invalid fields. `fieldErrors` identifies fields to fix. |
 | 400 | `INVALID_JSON` | Malformed, missing, or unexpected JSON input. |
-| 409 | `EMAIL_ALREADY_REGISTERED` | The email already exists, including when two requests race. |
 | 500 | `SERVER_ERROR` | Generic message for an unexpected failure. |
 | 403 | `ACCESS_DENIED` | The route or method is outside this milestone's public allowlist. |
 
-The public 409 response reveals that the submitted email already exists. Login and registration apply configurable source and normalized-account limits.
+Login and registration apply configurable source and normalized-account limits. Successful login returns the account ID and profile.
+
+## Email verification
+
+Use a bearer token with `GET /api/v1/users/me/email-verification`. The response is `200 {"verified":false,"available":true}` for an unverified account with a configured provider. The same route accepts a JSON `POST {}` and returns `202` after the provider accepts the message. A signed-in account with an already verified address also receives `202` when email is configured. The public confirmation endpoint accepts JSON `{"token":"<token from the email fragment>"}` with the trusted Origin and CSRF header. It returns `204` on success and a generic `400` for invalid, expired, or consumed links. The service returns `429` with `Retry-After` for rate limits and `503` if email is unavailable or acceptance cannot be confirmed. Verification responses use `Cache-Control: no-store`. [Lifecycle and configuration](email-verification.md)
+
+Requests with API bodies over 64 KiB receive `413`. The response includes an application-generated `X-Request-ID` for correlation.
 
 ## Login and session lifecycle
 
@@ -341,3 +344,21 @@ Example settings request.
 ```
 
 Missing or foreign reminders return 404. A reminder whose sources disappear between listing and opening returns `409 NOTIFICATION_REPORT_UNAVAILABLE`. Enabling email without verified and configured delivery returns `409 NOTIFICATION_EMAIL_UNAVAILABLE`. Privacy withdrawal returns 403 for subsequent private notification requests. [Notification rules](notifications-and-delivery.md)
+
+## Administration
+
+Every `/api/v1/admin` route requires a current bearer token for an active administrator. An unauthenticated request returns 401 and a regular user returns 403. Read endpoints use `Cache-Control: no-store`. Sensitive status actions require an explicit reason and are audited.
+
+| Method and endpoint | Request and response |
+| --- | --- |
+| `GET /api/v1/admin/overview?start=2026-11-01&end=2026-12-01` | UTC executive metrics, equivalent previous range, tracking start, chart data, and definition notes. Both dates may be omitted for the last 30 complete days. |
+| `GET /api/v1/admin/analytics/{section}` | Sections are `acquisition`, `activation`, `engagement`, `retention`, `features`, `reports`, `funnels`, `notifications`, and `ai-performance`. Report routes accept `cadence=ALL|WEEKLY|MONTHLY`. Notifications also accept `channel=ALL|IN_APP|EMAIL`. Start is inclusive and end exclusive. Valid ranges span 7–90 complete UTC days. |
+| `GET /api/v1/admin/users?search=synthetic&status=ACTIVE&page=0&size=20` | `items`, `page`, and `hasNext` for operational account projections. Status supports `ALL`, `ACTIVE`, and `SUSPENDED`. |
+| `GET /api/v1/admin/users/{id}` | Account identifier, name, email, creation date, role, and current status. |
+| `PATCH /api/v1/admin/users/{id}/status` | `{"active":false,"reason":"SECURITY"}` suspends the account. Allowed reasons are `SECURITY`, `USER_REQUEST`, `POLICY`, `ACCOUNT_RESTORED`, and `OTHER`. A successful response is the updated account projection. Protected actions return 409. |
+| `GET /api/v1/admin/system-health` | Safe check status, observations, and aggregated recent failure counts. |
+| `GET /api/v1/admin/audit-history?page=0&size=20` | Paginated actor and target IDs, timestamp, action, reason, and outcome. |
+| `GET /api/v1/users/me/analytics-preference` | Current signed-in user's `{"enabled":false}` preference. |
+| `PUT /api/v1/users/me/analytics-preference` | Update with `{"enabled":true}` after acknowledgement. Turning it off clears linked measurements. |
+
+A suppressed metric has a nullable value structure such as `{"value":null,"state":"SUPPRESSED","numerator":null,"denominator":null}`. A measured rate can return `{"value":50.0,"state":"AVAILABLE","numerator":6,"denominator":12}`. Other states are `INSUFFICIENT` and `NOT_TRACKED`. The table and funnel descriptors reuse this structure for consistent visibility. [Metric dictionary](metric-dictionary.md)

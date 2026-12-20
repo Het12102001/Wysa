@@ -54,6 +54,7 @@ export default function ConversationInsight({ api, id, version }) {
     let request
     function refresh(clear = false) {
       clearTimeout(timer)
+      if (document.visibilityState === 'hidden') return
       request?.abort()
       request = new AbortController()
       const { signal } = request
@@ -73,10 +74,12 @@ export default function ConversationInsight({ api, id, version }) {
     function onFocus() { refresh(true) }
     refresh(true)
     window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onFocus)
     return () => {
       request?.abort()
       clearTimeout(timer)
       window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onFocus)
     }
   }, [api, id, open, requesting, version, refreshCount])
 

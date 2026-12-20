@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
-class NotificationEmailProvider {
+public class NotificationEmailProvider {
     enum Outcome { ACCEPTED, RETRYABLE, FAILED, UNCERTAIN }
 
     record Item(UUID id, Cadence cadence) { }
@@ -61,14 +61,11 @@ class NotificationEmailProvider {
         }
     }
 
-    boolean configured() { return endpoint != null; }
+    public boolean configured() { return endpoint != null; }
+    public boolean mockMode() { return mock; }
     boolean accepts(String address) { return configured() && (!mock || address.toLowerCase(java.util.Locale.ROOT).endsWith(".test")); }
 
     Outcome send(Message email) {
-        if (!accepts(email.recipient())) return Outcome.FAILED;
-        var builder = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(8))
-                .header("Content-Type", "application/json").header("Idempotency-Key", "report-reminder/" + email.key());
-        if (!mock) builder.header("Authorization", "Bearer " + key);
         String subject = email.items().size() == 1 ? Notification.title(email.items().getFirst().cadence())
                 : "Your wellness reflections are available";
         var body = new StringBuilder(subject).append("\n\nTake a moment to reflect whenever you’re ready.\n");
@@ -77,8 +74,23 @@ class NotificationEmailProvider {
                     .append(publicOrigin).append("/notifications?open=").append(item.id()).append("&channel=email\n");
         }
         body.append("\nManage or turn off report emails: ").append(publicOrigin).append("/settings#notification-preferences");
+        return sendEmail(email.recipient(), "report-reminder/" + email.key(), subject, body.toString());
+    }
+
+    public boolean sendVerification(String recipient, UUID deliveryId, String token) {
+        String link = publicOrigin + "/verify-email#token=" + token;
+        return sendEmail(recipient, "verify-email/" + deliveryId, "Verify your MindReflect email",
+                "Confirm your email address using this link within 24 hours:\n\n" + link
+                        + "\n\nYou can ignore this email if you did not request it.") == Outcome.ACCEPTED;
+    }
+
+    private Outcome sendEmail(String recipient, String idempotencyKey, String subject, String body) {
+        if (!accepts(recipient)) return Outcome.FAILED;
+        var builder = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(8))
+                .header("Content-Type", "application/json").header("Idempotency-Key", idempotencyKey);
+        if (!mock) builder.header("Authorization", "Bearer " + key);
         var data = Map.of("from", mock ? "reminders@example.test" : from,
-                "to", List.of(email.recipient()), "subject", subject, "text", body.toString());
+                "to", List.of(recipient), "subject", subject, "text", body);
         try {
             var request = builder.POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(data))).build();
             int status = client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();

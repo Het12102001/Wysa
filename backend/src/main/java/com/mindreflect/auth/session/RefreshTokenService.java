@@ -101,7 +101,7 @@ public class RefreshTokenService {
         if (previous != null) {
             previous.replaceWith(replacement, now);
         }
-        return new SessionIssue(SessionResponse.of(jwt.issue(user), jwt.lifetime(), user), rawToken, expiresAt);
+        return new SessionIssue(SessionResponse.of(jwt.issue(user, family), jwt.lifetime(), user), rawToken, expiresAt);
     }
 
     private boolean validFormat(String rawToken) {

@@ -14,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -33,12 +34,13 @@ class AuthServiceTest {
     private AuthService service;
 
     @Test
-    void rejectsAnExistingNormalizedEmailBeforeHashing() {
+    void performsPasswordHashWorkForAnExistingAddress() {
         when(users.existsByNormalizedEmail("existing@example.test")).thenReturn(true);
 
         assertThatThrownBy(() -> service.register(new RegisterRequest("Synthetic User", " EXISTING@example.test ", "Example@123")))
                 .isInstanceOf(DuplicateEmailException.class);
-        verifyNoInteractions(encoder, preferences);
+        verify(encoder).encode("Example@123");
+        verifyNoInteractions(preferences);
     }
 
     @Test

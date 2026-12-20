@@ -106,7 +106,7 @@ describe('registration page', () => {
     await fillForm(user, { name: ' Test User ', password: ' Example@123 ' })
     await user.click(submitButton())
 
-    const confirmation = await screen.findByRole('heading', { name: 'Your account is ready' })
+    const confirmation = await screen.findByRole('heading', { name: 'Registration request received' })
     expect(confirmation).toHaveFocus()
     expect(screen.getByText('test@example.test')).toBeVisible()
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
@@ -117,15 +117,14 @@ describe('registration page', () => {
     })
   })
 
-  it('shows the duplicate-email conflict next to the email field', async () => {
-    registerUser.mockRejectedValue({ response: { status: 409 } })
+  it('shows the same confirmation for a generic registration receipt', async () => {
+    registerUser.mockResolvedValue({ message: 'Registration request received.' })
     const user = openRegistration()
     await fillForm(user)
     await user.click(submitButton())
 
-    expect(await screen.findByText('This email address is already registered.')).toBeVisible()
-    expect(screen.getByLabelText('Email address')).toHaveFocus()
-    expect(submitButton()).toBeEnabled()
+    expect(await screen.findByRole('heading', { name: 'Registration request received' })).toHaveFocus()
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeVisible()
   })
 
   it('applies backend field validation errors', async () => {
@@ -155,7 +154,7 @@ describe('registration page', () => {
     expect(registerUser).toHaveBeenCalledTimes(1)
 
     finish({ email: 'test@example.test' })
-    expect(await screen.findByRole('heading', { name: 'Your account is ready' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Registration request received' })).toBeVisible()
   })
 
   it('shows a network failure and allows retry without losing inputs', async () => {
@@ -167,7 +166,7 @@ describe('registration page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Check your connection and try again.')
     expect(screen.getByLabelText('Email address')).toHaveValue('test@example.test')
     await user.click(submitButton())
-    expect(await screen.findByRole('heading', { name: 'Your account is ready' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Registration request received' })).toBeVisible()
     expect(registerUser).toHaveBeenCalledTimes(2)
   })
 })

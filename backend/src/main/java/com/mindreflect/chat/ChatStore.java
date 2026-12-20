@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 import com.mindreflect.consent.ConsentService;
+import com.mindreflect.analytics.ProductAnalytics;
 import com.mindreflect.conversations.ConversationService;
 import com.mindreflect.conversations.ConversationStatus;
 import com.mindreflect.conversations.ConversationView;
@@ -35,15 +36,17 @@ class ChatStore {
     private final EntityManager entityManager;
     private final ChatProperties config;
     private final Clock clock;
+    private final ProductAnalytics analytics;
 
     ChatStore(ConversationService conversations, MessageRepository messages, ConsentService consent,
-            EntityManager entityManager, ChatProperties config, Clock clock) {
+            EntityManager entityManager, ChatProperties config, Clock clock, ProductAnalytics analytics) {
         this.conversations = conversations;
         this.messages = messages;
         this.consent = consent;
         this.entityManager = entityManager;
         this.config = config;
         this.clock = clock;
+        this.analytics = analytics;
     }
 
     @Transactional(readOnly = true)
@@ -91,6 +94,7 @@ class ChatStore {
         }
         // The bulk update flushes the two inserts and fires the database timestamp trigger.
         conversations.revise(owner, id, title, current.status());
+        analytics.action(owner, ProductAnalytics.Feature.CHAT);
         return new Turn(id, user.view(), assistant.view());
     }
 

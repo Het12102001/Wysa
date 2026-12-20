@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import useMoodResource from '../mood/useMoodResource.js'
 import { notificationApi, refreshNotifications } from './notificationApi.js'
-import './notifications.css'
 
 const flags = [
   ['weekly', 'Weekly reflection reminders'],

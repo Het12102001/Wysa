@@ -11,14 +11,17 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import com.mindreflect.users.UserRepository;
+import com.mindreflect.auth.session.SessionAccess;
 import com.mindreflect.web.ApiError;
+import com.mindreflect.web.ApiRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -35,6 +38,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -76,6 +81,8 @@ class SecurityConfig {
     private static final String NOTIFICATION_OPEN = NOTIFICATIONS + "/{id}/open";
     private static final String NOTIFICATION_ATTRIBUTED = NOTIFICATIONS + "/{id}/report-opened";
     private static final String NOTIFICATION_PREFERENCES = NOTIFICATIONS + "/preferences";
+    private static final String ANALYTICS_PREFERENCE = CURRENT_USER + "/analytics-preference";
+    private static final String ADMIN = "/api/v1/admin/**";
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -84,12 +91,18 @@ class SecurityConfig {
 
     @Bean
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-    SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper, UserRepository users,
+    SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper, SessionAccess sessionAccess,
+            Environment environment, @Value("${app.auth.cookie-secure}") boolean secureCookie,
             @Value("${app.cors.allowed-origins}") String allowedOrigins) throws Exception {
         List<String> origins = Arrays.stream(allowedOrigins.split(",")).map(String::strip)
                 .filter(origin -> !origin.isEmpty()).toList();
         origins.forEach(this::requireExplicitOrigin);
+        if (environment.acceptsProfiles(Profiles.of("prod")) && (!secureCookie || origins.isEmpty()
+                || origins.stream().anyMatch(origin -> !origin.startsWith("https://")))) {
+            throw new IllegalArgumentException("Production authentication requires secure cookies and explicit HTTPS origins.");
+        }
         var patterns = PathPatternRequestMatcher.withDefaults();
+        var adminRoutes = patterns.matcher(ADMIN);
         var privateRoutes = new OrRequestMatcher(
                 patterns.matcher(HttpMethod.GET, CURRENT_USER),
                 patterns.matcher(HttpMethod.DELETE, CURRENT_USER),
@@ -98,6 +111,8 @@ class SecurityConfig {
                 patterns.matcher(HttpMethod.PATCH, PREFERENCES),
                 patterns.matcher(HttpMethod.GET, CONSENTS),
                 patterns.matcher(HttpMethod.POST, CONSENTS),
+                patterns.matcher(HttpMethod.GET, EMAIL_VERIFICATION),
+                patterns.matcher(HttpMethod.POST, EMAIL_VERIFICATION),
                 patterns.matcher(HttpMethod.GET, CONVERSATIONS),
                 patterns.matcher(HttpMethod.POST, CONVERSATIONS),
                 patterns.matcher(HttpMethod.GET, CONVERSATION_DETAIL),
@@ -133,12 +148,20 @@ class SecurityConfig {
                 patterns.matcher(HttpMethod.POST, NOTIFICATION_OPEN),
                 patterns.matcher(HttpMethod.POST, NOTIFICATION_ATTRIBUTED),
                 patterns.matcher(HttpMethod.GET, NOTIFICATION_PREFERENCES),
-                patterns.matcher(HttpMethod.PUT, NOTIFICATION_PREFERENCES));
+                patterns.matcher(HttpMethod.PUT, NOTIFICATION_PREFERENCES),
+                patterns.matcher(HttpMethod.GET, ANALYTICS_PREFERENCE),
+                patterns.matcher(HttpMethod.PUT, ANALYTICS_PREFERENCE));
 
         return http
                 .cors(cors -> cors.configurationSource(corsSource(origins)))
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'; base-uri 'none'"))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
+                        .frameOptions(frame -> frame.deny())
+                        .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy", "camera=(), microphone=(), geolocation=()")))
                 // Cookie-changing requests require exact Origin, a custom header, and JSON.
                 .csrf(AbstractHttpConfigurer::disable)
+                .addFilterBefore(new ApiRequestFilter(mapper), CsrfFilter.class)
                 .addFilterBefore(authRequestGuard(origins, mapper), CsrfFilter.class)
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(AbstractHttpConfigurer::disable)
@@ -149,15 +172,16 @@ class SecurityConfig {
                         .authenticationEntryPoint((request, response, failure) -> requireAuthentication(response, mapper))
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {
                             String role = token.getClaimAsString("role");
-                            var user = users.findByIdAndActiveTrue(UUID.fromString(token.getSubject()))
-                                    .filter(account -> account.getRole().name().equals(role))
-                                    .orElseThrow(() -> new OAuth2AuthenticationException(new OAuth2Error("invalid_token")));
+                            if (!sessionAccess.allows(UUID.fromString(token.getSubject()),
+                                    UUID.fromString(token.getClaimAsString("sid")), role, token.getIssuedAt())) {
+                                throw new OAuth2AuthenticationException(new OAuth2Error("invalid_token"));
+                            }
                             return new JwtAuthenticationToken(token, List.of(new SimpleGrantedAuthority("ROLE_" + role)),
-                                    user.getId().toString());
+                                    token.getSubject());
                         })))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, failure) -> {
-                            if (privateRoutes.matches(request)) {
+                            if (privateRoutes.matches(request) || adminRoutes.matches(request)) {
                                 requireAuthentication(response, mapper);
                             } else {
                                 writeError(response, mapper, 403, "ACCESS_DENIED", "Access denied.");
@@ -166,8 +190,9 @@ class SecurityConfig {
                         .accessDeniedHandler((request, response, failure) ->
                                 writeError(response, mapper, 403, "ACCESS_DENIED", "Access denied.")))
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers(HttpMethod.POST, REGISTER_PATH, LOGIN, REFRESH, LOGOUT).permitAll()
+                        .requestMatchers(HttpMethod.POST, REGISTER_PATH, LOGIN, REFRESH, LOGOUT, VERIFY_EMAIL).permitAll()
                         .requestMatchers(HttpMethod.GET, HEALTH_PATH).permitAll()
+                        .requestMatchers(adminRoutes).hasRole("ADMIN")
                         .requestMatchers(privateRoutes).authenticated()
                         .anyRequest().denyAll())
                 .build();
@@ -188,6 +213,8 @@ class SecurityConfig {
         source.registerCorsConfiguration(CURRENT_USER, corsPolicy(origins, true, HttpMethod.GET, HttpMethod.DELETE));
         source.registerCorsConfiguration(PREFERENCES, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PUT, HttpMethod.PATCH));
         source.registerCorsConfiguration(CONSENTS, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
+        source.registerCorsConfiguration(EMAIL_VERIFICATION, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
+        source.registerCorsConfiguration(VERIFY_EMAIL, corsPolicy(origins, false, HttpMethod.POST));
         source.registerCorsConfiguration(REGISTER_PATH, corsPolicy(origins, false, HttpMethod.POST));
         source.registerCorsConfiguration(CONVERSATIONS, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
         source.registerCorsConfiguration(CONVERSATION_DETAIL, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PATCH, HttpMethod.DELETE));
@@ -218,6 +245,8 @@ class SecurityConfig {
         source.registerCorsConfiguration(NOTIFICATION_OPEN, corsPolicy(origins, false, HttpMethod.POST));
         source.registerCorsConfiguration(NOTIFICATION_ATTRIBUTED, corsPolicy(origins, false, HttpMethod.POST));
         source.registerCorsConfiguration(NOTIFICATION_PREFERENCES, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PUT));
+        source.registerCorsConfiguration(ANALYTICS_PREFERENCE, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PUT));
+        source.registerCorsConfiguration(ADMIN, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PATCH));
         for (String path : SESSION_PATHS) {
             source.registerCorsConfiguration(path, corsPolicy(origins, true, HttpMethod.POST));
         }
@@ -231,7 +260,7 @@ class SecurityConfig {
         configuration.setAllowedHeaders(List.of(HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, HttpHeaders.AUTHORIZATION,
                 CSRF_HEADER, "Idempotency-Key"));
         configuration.setAllowCredentials(credentials);
-        configuration.setExposedHeaders(List.of(HttpHeaders.RETRY_AFTER));
+        configuration.setExposedHeaders(List.of(HttpHeaders.RETRY_AFTER, "X-Request-ID"));
         return configuration;
     }
 

@@ -28,6 +28,7 @@ class MonthlyReportController {
     @GetMapping("/availability")
     ResponseEntity<ReportView> availability(Principal principal, @RequestParam(required = false) String month) {
         var result = store.availability(owner(principal), CADENCE, monthStart(month));
+        store.observeAvailability(owner(principal), CADENCE, result);
         ReportEvents.log(CADENCE.event("availability"), result.status().name());
         return ok(result);
     }

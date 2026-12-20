@@ -13,7 +13,7 @@ import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Component;
 
 @Component
-class ReportCapacity {
+public class ReportCapacity {
     private final Clock clock;
     private long minute = Long.MIN_VALUE;
     private final Map<UUID, Integer> attempts = new HashMap<>();
@@ -38,6 +38,8 @@ class ReportCapacity {
     }
 
     void submit(Runnable task) { executor.execute(task); }
+
+    public boolean available() { return !executor.isShutdown(); }
 
     @PreDestroy void close() { executor.shutdownNow(); }
 }

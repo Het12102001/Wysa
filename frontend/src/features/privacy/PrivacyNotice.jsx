@@ -15,6 +15,8 @@ export default function PrivacyNotice({ version }) {
           notification preferences control which features you want when the required consent is in place.</p>
         <p>Report reminders contain generic availability information. You can change their timing and turn them off in Settings.
           Optional email reminders use your verified address and a sign-in link to the reflection.</p>
+        <p>Optional product measurement is off until you enable it in Settings. It uses a separate activity key and event timing
+          for aggregate usage. Turning it off clears the linked activity and report measurement records.</p>
         <p>You can withdraw optional consent in Settings. Withdrawal stops future processing that relies on that choice
           and removes affected derived insights or reports. Your original conversations and mood entries remain available.</p>
         <p>Deleting your account removes associated records from the active database. Backup deletion timelines and

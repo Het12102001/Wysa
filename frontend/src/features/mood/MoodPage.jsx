@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.jsx'
-import { Brand } from '../auth/AuthLayout.jsx'
-import NotificationBell from '../notifications/NotificationBell.jsx'
+import AppFrame from '../../components/AppFrame.jsx'
 import { moodApi } from './moodApi.js'
 import useMoodResource from './useMoodResource.js'
 import MoodCheckIn from './MoodCheckIn.jsx'
@@ -40,24 +39,21 @@ export default function MoodPage() {
   }
 
   return (
-    <div className="mood-shell">
-      <header className="mood-top"><Brand /><nav aria-label="Workspace">
-        <Link to="/dashboard">Dashboard</Link><Link to="/chat">Chat</Link><Link to="/settings">Settings</Link><NotificationBell />
-      </nav></header>
-      <main className="mood-main">
-        <header className="mood-page-heading"><h1>Mood tracker</h1>
-          <p>Record how you feel and revisit your own check-ins over time.</p></header>
-        {feedback && <p role="status" className="mood-feedback">{feedback}</p>}
+    <AppFrame title="Mood tracker" contentClass="app-page mood-shell">
+      <header className="app-page-heading">
+        <h1>Mood tracker</h1>
+        <p>Check in with yourself and see how your mood changes over time.</p>
+      </header>
+      {feedback && <p role="status" className="mood-feedback">{feedback}</p>}
+      <div className="mood-main">
         <MoodCheckIn resource={today} api={api} onSaved={() => { setFeedback(''); refreshViews() }} />
         {date && <>
-          <div className="mood-data-grid">
-            <MoodTrends api={api} today={date} revision={revision} />
-            <MoodCalendar api={api} today={date} revision={revision} remove={setDeleting} edit={edit} />
-          </div>
+          <MoodCalendar api={api} today={date} revision={revision} remove={setDeleting} edit={edit} />
+          <MoodTrends api={api} today={date} revision={revision} />
           <MoodHistory key={date + ':' + revision} api={api} today={date} remove={setDeleting} edit={edit} />
         </>}
-      </main>
+      </div>
       {deleting && <MoodDeleteDialog entry={deleting} close={() => setDeleting(null)} remove={remove} />}
-    </div>
+    </AppFrame>
   )
 }

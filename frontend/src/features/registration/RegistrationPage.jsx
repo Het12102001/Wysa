@@ -76,19 +76,18 @@ export default function RegistrationPage() {
     setPending(true)
     setNotice('')
     try {
-      const account = await registerUser({
+      const email = values.email.trim()
+      await registerUser({
         name: values.name.trim(),
-        email: values.email.trim(),
+        email,
         password: values.password,
       })
       setValues(initialValues)
       setErrors({})
-      setRegisteredEmail(account.email)
+      setRegisteredEmail(email)
     } catch (error) {
       const response = error.response
-      if (response?.status === 409) {
-        showErrors({ email: 'This email address is already registered.' })
-      } else if (response?.status === 429) {
+      if (response?.status === 429) {
         setNotice('Too many attempts. Please wait and try again.')
       } else if (response?.data?.code === 'VALIDATION_ERROR') {
         showErrors(response.data.fieldErrors ?? {}, 'Please correct the highlighted fields.')
@@ -124,8 +123,8 @@ export default function RegistrationPage() {
           {registeredEmail !== null ? (
             <section className="registration-confirmation" aria-labelledby="registration-confirmation">
               <span className="registration-check"><Check size={25} aria-hidden="true" /></span>
-              <h1 id="registration-confirmation" ref={confirmation} tabIndex={-1}>Your account is ready</h1>
-              <p>Your MindReflect AI account was created for <strong>{registeredEmail}</strong>.</p>
+              <h1 id="registration-confirmation" ref={confirmation} tabIndex={-1}>Registration request received</h1>
+              <p>Continue to sign in with <strong>{registeredEmail}</strong>. You can request email verification in Settings.</p>
               <Link to="/login" className="registration-submit">Sign in <ArrowRight size={18} aria-hidden="true" /></Link>
               <Link to="/" className="registration-home"><ArrowLeft size={16} aria-hidden="true" /> Back to home</Link>
             </section>

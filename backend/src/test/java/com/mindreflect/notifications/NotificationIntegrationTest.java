@@ -135,6 +135,8 @@ class NotificationIntegrationTest {
         call("PATCH", ROOT + "/" + monthly + "/read", owner, null, 204);
         assertThat(call("GET", ROOT + "/unread-count", owner, null, 200).path("count").asInt()).isEqualTo(1);
         clock.now = NOW.plus(Duration.ofDays(7));
+        call("GET", ROOT, owner, null, 401);
+        owner = login(owner.id, jdbc.queryForObject("SELECT email FROM users WHERE id=?", String.class, owner.id));
         var destination = call("POST", ROOT + "/" + weekly + "/open", owner, Map.of("channel", "IN_APP"), 200);
         assertThat(destination.path("periodStart").asString()).isEqualTo("2026-05-25");
         assertThat(destination.path("reportId").isNull()).isTrue();
@@ -306,6 +308,10 @@ class NotificationIntegrationTest {
                 """, UUID.class, address, hash, verified);
         jdbc.update("INSERT INTO user_preferences(user_id) VALUES (?)", id);
         if (privacy) jdbc.update("INSERT INTO consent_events(user_id,consent_type,policy_version,granted) VALUES (?,'PRIVACY_POLICY','1.0',TRUE)", id);
+        return login(id, address);
+    }
+
+    private Account login(UUID id, String address) throws Exception {
         var session = call("POST", "/api/v1/auth/login", null, Map.of("email", address, "password", PASSWORD), 200);
         return new Account(id, session.path("accessToken").asString());
     }

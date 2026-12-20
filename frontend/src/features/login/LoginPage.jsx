@@ -7,6 +7,7 @@ import AuthLayout from '../auth/AuthLayout.jsx'
 import { notificationReturn } from '../notifications/notificationApi.js'
 
 function destination(resume) {
+  if (resume === '/admin') return '/admin'
   if (typeof resume !== 'string' || !resume.startsWith('/')) return '/dashboard'
   try {
     const base = 'https://mindreflect.invalid'

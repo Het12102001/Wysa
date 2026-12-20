@@ -14,7 +14,10 @@ public class AuthRateLimiter {
     public enum Action {
         LOGIN,
         REGISTER,
-        DELETE_ACCOUNT
+        DELETE_ACCOUNT,
+        VERIFICATION_SEND,
+        VERIFICATION_CONFIRM,
+        NOTIFICATION_PREFERENCES
     }
 
     private final Clock clock;
@@ -41,17 +44,20 @@ public class AuthRateLimiter {
         this.capacity = capacity;
         this.limits = Map.of(Action.LOGIN, new Limits(loginSource, loginAccount),
                 Action.REGISTER, new Limits(registerSource, registerAccount),
-                Action.DELETE_ACCOUNT, new Limits(deleteSource, deleteAccount));
+                Action.DELETE_ACCOUNT, new Limits(deleteSource, deleteAccount),
+                Action.VERIFICATION_SEND, new Limits(25, 5),
+                Action.VERIFICATION_CONFIRM, new Limits(45, 8),
+                Action.NOTIFICATION_PREFERENCES, new Limits(120, 20));
     }
 
-    public synchronized void check(Action action, String source, String normalizedEmail) {
+    public synchronized void check(Action action, String source, String accountKeyValue) {
         Instant now = clock.instant();
         if (!now.isBefore(nextCleanup) || counters.size() >= capacity - 1) {
             counters.values().removeIf(counter -> !counter.expiresAt.isAfter(now));
             nextCleanup = now.plusSeconds(window);
         }
         Key sourceKey = new Key(action, true, source);
-        Key accountKey = new Key(action, false, normalizedEmail);
+        Key accountKey = new Key(action, false, accountKeyValue);
         Counter sourceCount = current(sourceKey, now);
         Counter accountCount = current(accountKey, now);
         Limits limit = limits.get(action);

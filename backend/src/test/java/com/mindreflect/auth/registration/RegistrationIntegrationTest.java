@@ -73,10 +73,9 @@ class RegistrationIntegrationTest {
         assertThat(result.statusCode()).isEqualTo(201);
         assertThat(result.headers().firstValue("Set-Cookie")).isEmpty();
         JsonNode body = mapper.readTree(result.body());
-        UUID userId = UUID.fromString(body.path("id").asString());
-        assertThat(body).isEqualTo(mapper.valueToTree(Map.of(
-                "id", userId.toString(), "name", "Test User", "email", "test@example.test",
-                "role", "USER", "message", "Registration successful")));
+        UUID userId = jdbc.queryForObject("SELECT id FROM users WHERE email = ?", UUID.class, "test@example.test");
+        assertThat(body).isEqualTo(mapper.valueToTree(Map.of("message", "Registration request received.")));
+        assertThat(result.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
         assertThat(result.body()).doesNotContain(password, "password", "token");
 
         Map<String, Object> account = jdbc.queryForMap("SELECT * FROM users WHERE id = ?", userId);
@@ -99,10 +98,16 @@ class RegistrationIntegrationTest {
     }
 
     @Test
-    void rejectsRepeatRegistrationEvenWithADifferentEmailCase() throws Exception {
-        assertThat(register("First Person", "duplicate@example.test", "Example@123").statusCode()).isEqualTo(201);
-        assertConflict(register("Other Person", "duplicate@example.test", "Example@123"));
-        assertConflict(register("Other Person", "  DUPLICATE@Example.test ", "Example@123"));
+    void returnsTheSameReceiptForRepeatRegistrationInAnyEmailCase() throws Exception {
+        var original = register("First Person", "duplicate@example.test", "Example@123");
+        assertThat(original.statusCode()).isEqualTo(201);
+        for (String address : List.of("duplicate@example.test", "  DUPLICATE@Example.test ")) {
+            var repeated = register("Other Person", address, "Example@123");
+            assertThat(repeated.statusCode()).isEqualTo(original.statusCode());
+            assertThat(repeated.body()).isEqualTo(original.body());
+        }
+        assertThat(jdbc.queryForObject("SELECT name FROM users WHERE email = ?", String.class, "duplicate@example.test"))
+                .isEqualTo("First Person");
         assertThat(userCount("duplicate@example.test")).isEqualTo(1L);
     }
 
@@ -121,8 +126,8 @@ class RegistrationIntegrationTest {
             var second = requests.submit(() -> register("Second Person", "RACE@example.test", password));
             var responses = List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS));
 
-            assertThat(responses).extracting(HttpResponse::statusCode).containsExactlyInAnyOrder(201, 409);
-            assertConflict(responses.stream().filter(response -> response.statusCode() == 409).findFirst().orElseThrow());
+            assertThat(responses).extracting(HttpResponse::statusCode).containsExactly(201, 201);
+            assertThat(responses.getFirst().body()).isEqualTo(responses.getLast().body());
         }
         assertThat(userCount(email)).isEqualTo(1L);
         assertThat(jdbc.queryForObject("""
@@ -258,13 +263,6 @@ class RegistrationIntegrationTest {
 
     private long userCount(String email) {
         return jdbc.queryForObject("SELECT count(*) FROM users WHERE email = ?", Long.class, email);
-    }
-
-    private void assertConflict(HttpResponse<String> response) {
-        assertThat(response.statusCode()).isEqualTo(409);
-        JsonNode body = mapper.readTree(response.body());
-        assertThat(body.path("code").asString()).isEqualTo("EMAIL_ALREADY_REGISTERED");
-        assertThat(body.path("fieldErrors").path("email").asString()).isEqualTo("This email address is already registered.");
     }
 
     private HttpResponse<String> register(String name, String email, String password) throws Exception {

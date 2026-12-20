@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.mindreflect.preferences.PreferencesService;
+import com.mindreflect.analytics.ProductAnalytics;
 import com.mindreflect.users.User;
 import com.mindreflect.users.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,7 @@ class ConsentServiceTest {
         var events = mock(ConsentEventRepository.class);
         var jdbc = mock(JdbcTemplate.class);
         var service = new ConsentService(users, events, mock(PreferencesService.class), jdbc,
-                Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+                Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), mock(ProductAnalytics.class));
 
         when(user.isActive()).thenReturn(true);
         when(users.lockById(userId)).thenReturn(Optional.of(user));

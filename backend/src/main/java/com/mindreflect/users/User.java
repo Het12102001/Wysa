@@ -43,6 +43,9 @@ public class User {
     @Column(name = "is_active", nullable = false)
     private boolean active;
 
+    @Column(name = "sessions_invalid_before", insertable = false, updatable = false)
+    private Instant sessionsInvalidBefore;
+
     @Generated(event = INSERT)
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -85,6 +88,10 @@ public class User {
 
     public boolean isActive() {
         return active;
+    }
+
+    public boolean acceptsSessionIssuedAt(Instant issuedAt) {
+        return sessionsInvalidBefore == null || !issuedAt.isBefore(sessionsInvalidBefore);
     }
 
     public Instant getCreatedAt() {

@@ -5,6 +5,8 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import com.mindreflect.analytics.ProductAnalytics;
+import com.mindreflect.analytics.ProductAnalytics.Stage;
 
 import com.mindreflect.consent.ConsentService;
 import com.mindreflect.consent.ConsentService.ReportAuthorization;
@@ -32,10 +34,11 @@ class ReportStore {
     private final ReportCapacity capacity;
     private final Clock clock;
     private final ObjectMapper json;
+    private final ProductAnalytics analytics;
 
     ReportStore(ReportRepository reports, ReportFeedbackRepository feedback, UserRepository users,
             ConsentService consent, PreferencesService preferences, ReportAggregation aggregation, ReportCapacity capacity,
-            Clock clock, ObjectMapper json) {
+            Clock clock, ObjectMapper json, ProductAnalytics analytics) {
         this.reports = reports;
         this.feedback = feedback;
         this.users = users;
@@ -45,6 +48,7 @@ class ReportStore {
         this.capacity = capacity;
         this.clock = clock;
         this.json = json;
+        this.analytics = analytics;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -56,6 +60,15 @@ class ReportStore {
                 .map(row -> view(row, permission, false, null))
                 .orElseGet(() -> ReportView.available(latest,
                         aggregation.eligible(owner, latest, permission.allowsInsights()) ? NOT_GENERATED : INSUFFICIENT_DATA));
+    }
+
+    void observeAvailability(UUID owner, ReportCadence cadence, ReportView result) {
+        if (result.status() != NOT_GENERATED) return;
+        try {
+            analytics.observe(owner, cadence.name(), result.period().start());
+        } catch (RuntimeException unavailable) {
+            org.slf4j.LoggerFactory.getLogger(ReportStore.class).debug("report_eligibility_observation_unavailable");
+        }
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -110,7 +123,8 @@ class ReportStore {
         if (row.id() != null && row.record(STALE)) feedback.deleteByReportIdAndOwnerId(row.id(), owner);
         UUID token = row.claim(permission.allowsInsights(), now);
         reports.saveAndFlush(row);
-        return new Submission(view(row, permission, false, null), new Job(owner, row.id(), token, row.cadence(), row.period(), permission));
+        analytics.report(owner, row.cadence().name(), row.period().start(), Stage.ELIGIBLE);
+        return new Submission(view(row, permission, false, null), new Job(owner, row.id(), token, row.cadence(), row.period(), permission, retry));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -126,6 +140,18 @@ class ReportStore {
     }
 
     @Transactional
+    void observeAiRequest(Job job) {
+        if (lockIfActive(job.owner()) && authorized(job) && holds(job)) {
+            track(job, Stage.AI_ELIGIBLE);
+            track(job, Stage.AI_REQUESTED);
+        }
+    }
+
+    String cancellation(Job job) {
+        return authorized(job) ? "STALE_SOURCE" : "CONSENT_OR_ACCOUNT";
+    }
+
+    @Transactional
     boolean finish(Job job, ReportAggregation.Sources prepared, ReportNarrative narrative, String reason, String model) {
         if (!lockIfActive(job.owner())) return false;
         var row = find(job.owner(), job.cadence(), job.id());
@@ -136,6 +162,9 @@ class ReportStore {
             return false;
         }
         row.save(prepared, narrative, reason, model, clock.instant(), json);
+        track(job, Stage.GENERATED);
+        if (model == null) track(job, Stage.STATISTICS);
+        if (narrative != null) track(job, Stage.AI_COMPLETED);
         return true;
     }
 
@@ -158,11 +187,13 @@ class ReportStore {
     @Transactional
     FeedbackResult submitFeedback(UUID owner, ReportCadence cadence, UUID id, ReportFeedback.Request request) {
         lock(owner);
-        readable(owner, cadence, id);
+        var row = readable(owner, cadence, id);
         var saved = feedback.findByReportIdAndOwnerId(id, owner);
         var item = saved.orElseGet(() -> new ReportFeedback(owner, id));
         item.update(request);
         feedback.saveAndFlush(item);
+        analytics.report(owner, cadence.name(), row.period().start(), Stage.FEEDBACK);
+        if (saved.isEmpty()) analytics.action(owner, ProductAnalytics.Feature.FEEDBACK);
         return new FeedbackResult(item.view(), saved.isPresent());
     }
 
@@ -172,7 +203,23 @@ class ReportStore {
         if (event == ReportEvents.Event.COMPARISON_VIEWED && cadence != ReportCadence.MONTHLY) {
             throw new ApiRequestException(400, "INVALID_REPORT_EVENT", "This report event is available for monthly reports.");
         }
-        return readable(owner, cadence, id).mark(event, clock.instant());
+        var row = readable(owner, cadence, id);
+        var signal = row.mark(event, clock.instant());
+        if (event == ReportEvents.Event.OPENED) {
+            analytics.actionOncePerDay(owner, ProductAnalytics.Feature.valueOf(cadence.name()));
+            analytics.report(owner, cadence.name(), row.period().start(), Stage.OPENED);
+            if (row.hasNarrative()) analytics.report(owner, cadence.name(), row.period().start(), Stage.AI_VIEWED);
+            if (cadence.event("returned_to").equals(signal)) {
+                analytics.report(owner, cadence.name(), row.period().start(), Stage.RETURNED);
+            }
+        } else if (signal != null) {
+            analytics.report(owner, cadence.name(), row.period().start(), Stage.ENGAGED);
+        }
+        return signal;
+    }
+
+    private void track(Job job, Stage stage) {
+        analytics.report(job.owner(), job.cadence().name(), job.period().start(), stage);
     }
 
     private Report readable(UUID owner, ReportCadence cadence, UUID id) {
@@ -226,7 +273,7 @@ class ReportStore {
     record FeedbackResult(ReportFeedback.Request value, boolean updated) { }
     record History(List<ReportView> items, int page, int size, long totalElements, boolean hasNext) { }
     record Submission(ReportView view, Job job) { }
-    record Job(UUID owner, UUID id, UUID token, ReportCadence cadence, ReportPeriod period, ReportAuthorization permission) {
+    record Job(UUID owner, UUID id, UUID token, ReportCadence cadence, ReportPeriod period, ReportAuthorization permission, boolean retry) {
         @Override public String toString() { return "WeeklyReportJob[redacted]"; }
     }
 }

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.mindreflect.consent.ConsentService;
+import com.mindreflect.analytics.ProductAnalytics;
 import com.mindreflect.reports.ReportDeliveryAccess;
 import com.mindreflect.reports.ReportDeliveryAccess.Cadence;
 import com.mindreflect.users.User;
@@ -28,15 +29,20 @@ class NotificationService {
     private final ReportDeliveryAccess reports;
     private final NotificationEmailProvider email;
     private final Clock clock;
+    private final NotificationEvents events;
+    private final ProductAnalytics analytics;
 
     NotificationService(NotificationRepository notifications, UserRepository users, ConsentService consent,
-            ReportDeliveryAccess reports, NotificationEmailProvider email, Clock clock) {
+            ReportDeliveryAccess reports, NotificationEmailProvider email, Clock clock, NotificationEvents events,
+            ProductAnalytics analytics) {
         this.notifications = notifications;
         this.users = users;
         this.consent = consent;
         this.reports = reports;
         this.email = email;
         this.clock = clock;
+        this.events = events;
+        this.analytics = analytics;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -84,7 +90,8 @@ class NotificationService {
         }
         Instant now = clock.instant();
         if (notifications.click(owner, id, now, channel == Channel.EMAIL)) {
-            NotificationEvents.record("action_clicked", row.cadence(), channel.name(), "OPENED_DESTINATION");
+            if (channel == Channel.IN_APP) analytics.actionOncePerDay(owner, ProductAnalytics.Feature.NOTIFICATIONS);
+            events.record("action_clicked", row.cadence(), channel.name(), "OPENED_DESTINATION");
         }
         if (row.inApp) read(row, now);
         return new Destination(row.cadence(), row.start, report.reportId());
@@ -98,8 +105,8 @@ class NotificationService {
         Instant clicked = channel == Channel.EMAIL ? row.emailClickedAt : row.clickedAt;
         if (clicked != null && clicked.plus(ATTRIBUTION).isAfter(clock.instant())
                 && reports.readable(owner, row.cadence(), row.start, report)
-                && notifications.attribute(owner, id, clock.instant())) {
-            NotificationEvents.record("report_opened", row.cadence(), channel.name(), "ATTRIBUTED");
+                && notifications.attribute(owner, id, clock.instant(), channel.name())) {
+            events.record("report_opened", row.cadence(), channel.name(), "ATTRIBUTED");
         }
     }
 
@@ -123,12 +130,12 @@ class NotificationService {
         notifications.updateSettings(owner, request, request.email());
         var current = settings(owner);
         if (!current.equals(prior)) {
-            NotificationEvents.record("preference_updated", "ALL", "PREFERENCES", "SAVED");
+            events.record("preference_updated", "ALL", "PREFERENCES", "SAVED");
             if (prior.email() != current.email()) {
-                NotificationEvents.record(current.email() ? "email_opt_in" : "email_opt_out", "ALL", "EMAIL", "SAVED");
+                events.record(current.email() ? "email_opt_in" : "email_opt_out", "ALL", "EMAIL", "SAVED");
             }
             if (prior.inApp() && !current.inApp()) {
-                NotificationEvents.record("channel_opt_out", "ALL", "IN_APP", "SAVED");
+                events.record("channel_opt_out", "ALL", "IN_APP", "SAVED");
             }
         }
         return NotificationPreferences.view(current, email.configured());
@@ -156,7 +163,8 @@ class NotificationService {
 
     private void read(Notification row, Instant now) {
         if (notifications.markRead(row.owner, row.id, now).isPresent()) {
-            NotificationEvents.record("read", row.cadence(), "IN_APP", "READ");
+            analytics.actionOncePerDay(row.owner, ProductAnalytics.Feature.NOTIFICATIONS);
+            events.record("read", row.cadence(), "IN_APP", "READ");
         }
     }
 

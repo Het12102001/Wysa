@@ -117,8 +117,9 @@ class NotificationRepository {
                 .param("now", time(now)).param("owner", owner).param("id", id).update() == 1;
     }
 
-    boolean attribute(UUID owner, UUID id, Instant now) {
-        return jdbc.sql("UPDATE notifications SET attributed_at=:now WHERE user_id=:owner AND id=:id AND attributed_at IS NULL")
+    boolean attribute(UUID owner, UUID id, Instant now, String channel) {
+        return jdbc.sql("UPDATE notifications SET attributed_at=:now, attributed_channel=:channel WHERE user_id=:owner AND id=:id AND attributed_at IS NULL")
+                .param("channel", channel)
                 .param("now", time(now)).param("owner", owner).param("id", id).update() == 1;
     }
 

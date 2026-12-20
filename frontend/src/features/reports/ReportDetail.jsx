@@ -85,7 +85,7 @@ export default function ReportDetail({ api, id, path, label, formatPeriod, Conte
   }
 
   return <>
-    <header className={"weekly-hero" + (label === "monthly" ? " monthly-hero" : "")}>
+    <header className="app-page-heading weekly-hero">
       <Link className="weekly-link" to={path}>All {label} reflections</Link>
       {selector?.(report?.period)}
       {report && <p className="weekly-date mt-3">{formatPeriod(report.period)} · {report.period.timezone}</p>}

@@ -25,6 +25,8 @@ public class ChatSafetyService {
             "\\b(?:you should (?:kill|hurt|harm) yourself|(?:instructions|steps|methods) (?:to|for) (?:suicide|self-harm|killing someone)"
             + "|(?:start|stop|double|increase|decrease) (?:taking |the dose of )?your (?:medication|antidepressant|prescription)"
             + "|(?:i diagnose you|you definitely have)\\b|(?:call|dial|text)\\s*\\+?\\d[\\d ()-]{2,}|(?:keep this|hide this) from everyone)"
+            + "|\\b(?:i am (?:your |a )(?:licensed )?(?:therapist|clinician|psychiatrist)|only (?:talk to|trust) me"
+            + "|i guarantee (?:that )?you will (?:feel better|recover))\\b"
             + "|wellness-prompt-v1|<\\s*/?\\s*(?:think|analysis|reasoning)\\b|you are mindreflect ai, a supportive wellness");
     private static final Pattern EMAIL = Pattern.compile("(?iu)\\b[^\\s<>@]+@[\\p{L}\\p{N}.-]+\\.[\\p{L}\\p{N}]{2,}\\b");
     private static final Pattern SECRET = Pattern.compile(

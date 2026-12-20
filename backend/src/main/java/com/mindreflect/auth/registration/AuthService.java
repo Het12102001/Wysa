@@ -27,17 +27,14 @@ class AuthService {
     }
 
     @Transactional
-    public RegisterResponse register(RegisterRequest request) {
+    public void register(RegisterRequest request) {
+        String passwordHash = passwordEncoder.encode(request.password());
         if (users.existsByNormalizedEmail(request.email())) {
             throw new DuplicateEmailException();
         }
 
-        String passwordHash = passwordEncoder.encode(request.password());
         User user = saveUser(new User(request.name(), request.email(), passwordHash));
         preferences.save(new UserPreferences(user));
-
-        return new RegisterResponse(user.getId(), user.getName(), user.getEmail(), user.getRole(),
-                "Registration successful");
     }
 
     private User saveUser(User user) {

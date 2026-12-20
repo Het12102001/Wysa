@@ -99,7 +99,7 @@ class AuthenticationIntegrationTest {
 
         var jwt = jwtDecoder.decode(token);
         assertThat(jwt.getHeaders()).containsEntry("alg", "HS256");
-        assertThat(jwt.getClaims().keySet()).containsExactlyInAnyOrder("sub", "iss", "aud", "iat", "exp", "jti", "role");
+        assertThat(jwt.getClaims().keySet()).containsExactlyInAnyOrder("sub", "iss", "aud", "iat", "exp", "jti", "sid", "role");
         assertThat(jwt.getSubject()).isEqualTo(body.path("user").path("id").asString());
         assertThat(Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt())).isEqualTo(Duration.ofMinutes(15));
 
@@ -150,15 +150,17 @@ class AuthenticationIntegrationTest {
         String altered = token.substring(0, token.lastIndexOf('.') + 1) + "A".repeat(43);
         assertThat(me(altered).statusCode()).isEqualTo(401);
 
-        String subject = jwtDecoder.decode(token).getSubject();
+        var claims = jwtDecoder.decode(token);
+        String subject = claims.getSubject();
+        String session = claims.getClaimAsString("sid");
         Instant now = Instant.now();
-        assertThat(me(signed(subject, "mindreflect-ai", "mindreflect-api", now.minusSeconds(60), now.minusSeconds(1)))
+        assertThat(me(signed(subject, session, "mindreflect-ai", "mindreflect-api", now.minusSeconds(60), now.minusSeconds(1)))
                 .statusCode()).isEqualTo(401);
-        assertThat(me(signed(subject, "other-issuer", "mindreflect-api", now.minusSeconds(1), now.plusSeconds(60)))
+        assertThat(me(signed(subject, session, "other-issuer", "mindreflect-api", now.minusSeconds(1), now.plusSeconds(60)))
                 .statusCode()).isEqualTo(401);
-        assertThat(me(signed(subject, "mindreflect-ai", "other-audience", now.minusSeconds(1), now.plusSeconds(60)))
+        assertThat(me(signed(subject, session, "mindreflect-ai", "other-audience", now.minusSeconds(1), now.plusSeconds(60)))
                 .statusCode()).isEqualTo(401);
-        assertThat(me(signed("bad-subject", "mindreflect-ai", "mindreflect-api", now.minusSeconds(1), now.plusSeconds(60)))
+        assertThat(me(signed("bad-subject", session, "mindreflect-ai", "mindreflect-api", now.minusSeconds(1), now.plusSeconds(60)))
                 .statusCode()).isEqualTo(401);
     }
 
@@ -185,6 +187,7 @@ class AuthenticationIntegrationTest {
         assertThat(next).isNotEqualTo(old);
         var original = row(old);
         var successor = row(next);
+        assertThat(me(access(initial)).statusCode()).isEqualTo(200);
         assertThat(original.get("revoked_at")).isNotNull();
         assertThat(original.get("replaced_by_token_id")).isEqualTo(successor.get("id"));
         assertThat(original.get("expires_at")).isEqualTo(successor.get("expires_at"));
@@ -194,6 +197,8 @@ class AuthenticationIntegrationTest {
         assertThat(reuse.statusCode()).isEqualTo(401);
         assertThat(cookie(reuse)).contains("Max-Age=0", "Path=/api/v1/auth", "HttpOnly", "SameSite=Lax");
         assertThat(row(next).get("revoked_at")).isNotNull();
+        assertThat(me(access(initial)).statusCode()).isEqualTo(401);
+        assertThat(me(access(rotated)).statusCode()).isEqualTo(401);
         assertThat(post(REFRESH, Map.of(), next).statusCode()).isEqualTo(401);
     }
 
@@ -237,7 +242,8 @@ class AuthenticationIntegrationTest {
         String email = account(true);
         var first = login(email, PASSWORD);
         String current = rawCookie(first);
-        String otherDevice = rawCookie(login(email, PASSWORD));
+        var separateSession = login(email, PASSWORD);
+        String otherDevice = rawCookie(separateSession);
         for (var response : List.of(post(LOGOUT, Map.of(), current), post(LOGOUT, Map.of(), current), post(LOGOUT, Map.of(), null))) {
             assertThat(response.statusCode()).isEqualTo(204);
             assertThat(response.body()).isEmpty();
@@ -247,7 +253,20 @@ class AuthenticationIntegrationTest {
         assertThat(row(otherDevice).get("revoked_at")).isNull();
         assertThat(post(REFRESH, Map.of(), current).statusCode()).isEqualTo(401);
         assertThat(post(REFRESH, Map.of(), otherDevice).statusCode()).isEqualTo(200);
-        assertThat(me(access(first)).statusCode()).isEqualTo(200);
+        assertThat(me(access(first)).statusCode()).isEqualTo(401);
+        assertThat(me(access(separateSession)).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void rejectsOversizedFiniteAndStreamedJsonRequests() throws Exception {
+        String body = "{\"email\":\"" + "a".repeat(65536) + "\"}";
+        for (var input : List.of(HttpRequest.BodyPublishers.ofString(body), HttpRequest.BodyPublishers.ofInputStream(
+                () -> new java.io.ByteArrayInputStream(body.getBytes(java.nio.charset.StandardCharsets.UTF_8))))) {
+            var response = send(request(LOGIN).header("Origin", ORIGIN).header(CSRF_HEADER, "1")
+                    .header("Content-Type", "application/json").POST(input));
+            assertThat(response.statusCode()).isEqualTo(413);
+            assertThat(json.readTree(response.body()).path("code").asString()).isEqualTo("PAYLOAD_TOO_LARGE");
+        }
     }
 
     @Test
@@ -281,8 +300,8 @@ class AuthenticationIntegrationTest {
         String newEmail = UUID.randomUUID() + "@example.test";
         Map<String, String> registration = Map.of("name", "Synthetic User", "email", newEmail, "password", PASSWORD);
         assertThat(post(REGISTER_PATH, registration, null).statusCode()).isEqualTo(201);
-        assertThat(post(REGISTER_PATH, registration, null).statusCode()).isEqualTo(409);
-        assertThat(post(REGISTER_PATH, registration, null).statusCode()).isEqualTo(409);
+        assertThat(post(REGISTER_PATH, registration, null).statusCode()).isEqualTo(201);
+        assertThat(post(REGISTER_PATH, registration, null).statusCode()).isEqualTo(201);
         assertLimited(post(REGISTER_PATH, registration, null));
         assertThat(login(newEmail, PASSWORD).statusCode()).isEqualTo(200);
     }
@@ -300,10 +319,11 @@ class AuthenticationIntegrationTest {
         return email;
     }
 
-    private String signed(String subject, String issuer, String audience, Instant issuedAt, Instant expiresAt) {
+    private String signed(String subject, String session, String issuer, String audience, Instant issuedAt, Instant expiresAt) {
         var encoder = new NimbusJwtEncoder(new ImmutableSecret<>(new SecretKeySpec(new byte[32], "HmacSHA256")));
         var claims = JwtClaimsSet.builder().subject(subject).issuer(issuer).audience(List.of(audience))
-                .issuedAt(issuedAt).expiresAt(expiresAt).id(UUID.randomUUID().toString()).claim("role", "USER").build();
+                .issuedAt(issuedAt).expiresAt(expiresAt).id(UUID.randomUUID().toString())
+                .claim("sid", session).claim("role", "USER").build();
         return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
     }
 

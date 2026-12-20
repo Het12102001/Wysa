@@ -144,7 +144,8 @@ class AnalysisIntegrationTest {
                 .isEqualTo(source);
         assertThat(received).doesNotContain("example@example.test", "Fabricated assistant-only information", owner.id().toString());
         var payload = json.readTree(received);
-        assertThat(payload.path("response_format").path("type").asString()).isEqualTo("json_object");
+        assertThat(payload.path("response_format").path("type").asString()).isEqualTo("json_schema");
+        assertThat(payload.path("response_format").path("json_schema").path("name").asString()).isEqualTo("conversation_insight");
         assertThat(json.readTree(payload.path("messages").get(1).path("content").asString()).size()).isEqualTo(1);
         assertThat(reports.forConversation(owner.id(), conversation, 1)).isPresent();
         LocalDate localDay = LocalDate.parse("2026-12-18");

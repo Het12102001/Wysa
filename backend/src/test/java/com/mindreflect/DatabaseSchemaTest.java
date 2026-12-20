@@ -89,14 +89,20 @@ class DatabaseSchemaTest {
                 GROUP BY table_name
                 ORDER BY table_name
                 """)).containsExactly(
+                "admin_audit: id actor_id target_id action reason outcome occurred_at",
+                "analytics_activity: subject day feature first_at last_at uses",
+                "analytics_operations: id kind scope event outcome channel occurred_at latency_ms",
+                "analytics_report_periods: subject cadence period_start observed_at opened_at engaged_at feedback_at returned_at generated_at statistics_at "
+                        + "ai_eligible_at ai_requested_at ai_completed_at ai_viewed_at",
                 "chat_insights: id conversation_id source_message_id emotions themes positive_moments challenges summary model_version prompt_version created_at "
                         + "analysis_state schema_version source_at input_complete coping_strategies goals evidence_quality lease_id lease_until failure_code",
                 "consent_events: id user_id consent_type policy_version granted created_at",
                 "conversations: id user_id title status created_at updated_at",
+                "email_verifications: user_id email token_hash issued_at expires_at",
                 "messages: id conversation_id sender content created_at",
                 "mood_entries: id user_id mood_score mood_label note entry_date created_at updated_at",
                 "notifications: id user_id report_id type title message is_read created_at read_at period_start period_end in_app email_group_id "
-                        + "email_state email_attempts email_due_at email_lease email_uncertain clicked_at email_clicked_at attributed_at",
+                        + "email_state email_attempts email_due_at email_lease email_uncertain clicked_at email_clicked_at attributed_at attributed_channel",
                 "refresh_tokens: id user_id token_hash token_family_id expires_at revoked_at replaced_by_token_id created_at",
                 "report_feedback: id report_id user_id helpfulness_rating is_accurate feedback created_at updated_at",
                 "reports: id user_id report_type period_start period_end timezone title summary mood_trends key_themes achievements challenges "
@@ -104,8 +110,8 @@ class DatabaseSchemaTest {
                         + "processing_token error_code generated_at opened_at completed_at created_at updated_at "
                         + "schema_version source_fingerprint includes_conversations source_conversations narrative returned_at comparison_viewed_at",
                 "user_preferences: id user_id timezone weekly_report_enabled monthly_report_enabled notifications_enabled created_at updated_at "
-                        + "email_reminders reminder_time quiet_start quiet_end next_reminder_check_at",
-                "users: id name email password_hash role is_active created_at updated_at email_verified_at");
+                        + "email_reminders reminder_time quiet_start quiet_end next_reminder_check_at analytics_enabled_at",
+                "users: id name email password_hash role is_active created_at updated_at email_verified_at analytics_subject sessions_invalid_before");
 
         assertThat(query(String.class, """
                 SELECT column_name
@@ -121,7 +127,7 @@ class DatabaseSchemaTest {
                 SELECT count(*) FROM information_schema.table_constraints
                 WHERE constraint_schema = current_schema() AND constraint_type = 'PRIMARY KEY'
                   AND table_name <> 'flyway_schema_history'
-                """)).isEqualTo(11L);
+                """)).isEqualTo(16L);
     }
 
     @Test
@@ -423,7 +429,7 @@ class DatabaseSchemaTest {
     @Test
     void validatesFlywayHistoryAfterApplicationRestarts() throws SQLException {
         String history = "SELECT version || ':' || success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank";
-        assertThat(query(String.class, history)).containsExactly("1:true", "2:true", "3:true", "4:true", "5:true");
+        assertThat(query(String.class, history)).containsExactly("1:true", "2:true", "3:true", "4:true", "5:true", "6:true", "7:true");
         Long originalTable = value(Long.class, "SELECT 'users'::regclass::oid::bigint");
 
         try (var restarted = new SpringApplicationBuilder(MindReflectApplication.class)
@@ -434,7 +440,7 @@ class DatabaseSchemaTest {
                         "--spring.datasource.password=" + postgres.getPassword())) {
             assertThat(restarted.getBean(Flyway.class).validateWithResult().validationSuccessful).isTrue();
         }
-        assertThat(query(String.class, history)).containsExactly("1:true", "2:true", "3:true", "4:true", "5:true");
+        assertThat(query(String.class, history)).containsExactly("1:true", "2:true", "3:true", "4:true", "5:true", "6:true", "7:true");
         assertThat(value(Long.class, "SELECT 'users'::regclass::oid::bigint")).isEqualTo(originalTable);
     }
 
@@ -450,19 +456,57 @@ class DatabaseSchemaTest {
                 .cleanDisabled(true)
                 .load();
 
-        assertThat(privateSchema.migrate().migrationsExecuted).isEqualTo(5);
+        assertThat(privateSchema.migrate().migrationsExecuted).isEqualTo(7);
         assertThat(privateSchema.validateWithResult().validationSuccessful).isTrue();
         assertThat(privateSchema.migrate().migrationsExecuted).isZero();
         assertThat(value(Long.class, """
                 SELECT count(*) FROM information_schema.tables
                 WHERE table_schema = 'mindreflect' AND table_type = 'BASE TABLE' AND table_name <> 'flyway_schema_history'
-                """)).isEqualTo(11L);
+                """)).isEqualTo(16L);
         UUID user = value(UUID.class, """
                 INSERT INTO mindreflect.users (name, email, password_hash)
                 VALUES ('Synthetic user', 'private@example.test', repeat('a', 64))
                 RETURNING id
                 """);
         assertThat(execute("UPDATE mindreflect.users SET name = 'Updated synthetic user' WHERE id = ?", user)).isEqualTo(1);
+    }
+
+    @Test
+    void upgradesV6AfterARolledBackMigrationAndStartsWithExistingData() throws SQLException {
+        String schema = "hardening_upgrade";
+        var previous = Flyway.configure().dataSource(dataSource).defaultSchema(schema).target("6").load();
+        assertThat(previous.migrate().migrationsExecuted).isEqualTo(6);
+        UUID owner;
+        try (var admin = dataSource.getConnection(); var sql = admin.createStatement()) {
+            try (var row = sql.executeQuery("""
+                    INSERT INTO hardening_upgrade.users (name, email, password_hash, email_verified_at)
+                    VALUES ('Synthetic Previous Account', 'upgrade@example.test', repeat('a', 60), now()) RETURNING id
+                    """)) {
+                assertThat(row.next()).isTrue();
+                owner = row.getObject(1, UUID.class);
+            }
+            sql.execute("CREATE TABLE hardening_upgrade.email_verifications (migration_test boolean)");
+        }
+        var latest = Flyway.configure().dataSource(dataSource).defaultSchema(schema).load();
+        assertThatThrownBy(latest::migrate).isInstanceOf(org.flywaydb.core.api.FlywayException.class);
+        assertThat(value(String.class, "SELECT to_regclass('hardening_upgrade.ix_refresh_tokens_active_family')::text")).isNull();
+        assertThat(value(Long.class, "SELECT count(*) FROM hardening_upgrade.flyway_schema_history WHERE version = '7'")).isZero();
+
+        try (var admin = dataSource.getConnection(); var sql = admin.createStatement()) {
+            sql.execute("DROP TABLE hardening_upgrade.email_verifications");
+        }
+        try (var restarted = new SpringApplicationBuilder(MindReflectApplication.class)
+                .web(WebApplicationType.NONE).profiles("dev", "auth-test")
+                .run("--spring.datasource.url=" + postgres.getJdbcUrl() + "&currentSchema=" + schema,
+                        "--spring.datasource.username=" + postgres.getUsername(),
+                        "--spring.datasource.password=" + postgres.getPassword(),
+                        "--spring.flyway.default-schema=" + schema,
+                        "--spring.jpa.properties.hibernate.default_schema=" + schema)) {
+            assertThat(restarted.getBean(Flyway.class).validateWithResult().validationSuccessful).isTrue();
+        }
+        assertThat(value(String.class, "SELECT email FROM hardening_upgrade.users WHERE id = ? AND email_verified_at IS NOT NULL", owner))
+                .isEqualTo("upgrade@example.test");
+        assertThat(value(Long.class, "SELECT count(*) FROM hardening_upgrade.flyway_schema_history WHERE version = '7' AND success")).isEqualTo(1L);
     }
 
     private UUID insertUser() throws SQLException {

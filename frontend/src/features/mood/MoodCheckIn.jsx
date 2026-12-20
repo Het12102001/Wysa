@@ -1,8 +1,7 @@
 import { useId, useRef, useState } from 'react'
-import { ArrowUpRight, Check } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Check } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { formatDate, moodAt, moods } from './moodDisplay.js'
-import './mood.css'
 
 export default function MoodCheckIn({ resource, api, onSaved, compact = false }) {
   const radioName = useId()
@@ -60,11 +59,13 @@ export default function MoodCheckIn({ resource, api, onSaved, compact = false })
   return (
     <section className={'mood-panel mood-check-in' + (compact ? ' mood-compact' : '')}
       id="mood-check-in" aria-labelledby={heading} tabIndex={-1}>
-      <div className="mood-section-top">
-        {today && <p className="mood-local-date"><time dateTime={day}>{formatDate(day, { weekday: 'long', month: 'long', day: 'numeric' })}</time><span>{today.timezone}</span></p>}
+      <header>
+        {today && <p className="mood-local-date"><CalendarDays size={16} aria-hidden="true" />
+          <time dateTime={day}>{formatDate(day, { weekday: 'long', month: 'long', day: 'numeric' })}</time>
+          <span title="Check-in timezone">{today.timezone}</span>
+        </p>}
         <h2 id={heading}>How are you feeling today?</h2>
-        <p className="mood-muted">Take a moment to check in with yourself.</p>
-      </div>
+      </header>
       {resource.loading && <p role="status" className="mood-muted">Loading today’s check-in…</p>}
       {resource.failed && <p role="alert" className="mood-alert">Could not load today’s check-in.{' '}
         <button type="button" className="mood-link" onClick={resource.reload}>Try again</button></p>}
@@ -76,7 +77,11 @@ export default function MoodCheckIn({ resource, api, onSaved, compact = false })
               <label className="mood-option" data-score={value} key={value}>
                 <input type="radio" className="sr-only" name={radioName} value={value} checked={score === value}
                   onChange={() => change({ score: value })} />
-                <span className="mood-option-card"><Icon size={23} aria-hidden="true" />{label}</span>
+                <span className="mood-option-card">
+                  <span className="mood-option-icon"><Icon size={23} aria-hidden="true" /></span>
+                  <span>{label}</span>
+                  <Check className="mood-choice-check" size={13} aria-hidden="true" />
+                </span>
               </label>
             ))}
           </fieldset>

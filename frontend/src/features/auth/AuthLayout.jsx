@@ -1,6 +1,5 @@
 import { Sprout } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import './auth.css'
 
 export function Brand() {
   return (

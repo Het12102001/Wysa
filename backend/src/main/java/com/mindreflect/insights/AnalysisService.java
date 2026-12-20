@@ -5,6 +5,7 @@ import java.util.UUID;
 import java.util.concurrent.RejectedExecutionException;
 
 import com.mindreflect.chat.GroqClient;
+import com.mindreflect.analytics.OperationalAnalytics;
 import com.mindreflect.insights.AnalysisStore.Job;
 import com.mindreflect.insights.InsightValidator.ValidationFailure;
 import com.mindreflect.web.ApiRequestException;
@@ -21,14 +22,16 @@ class AnalysisService {
     private final AnalysisInput input;
     private final GroqClient groq;
     private final InsightValidator validator;
+    private final OperationalAnalytics operations;
 
     AnalysisService(AnalysisStore store, AnalysisCapacity capacity, AnalysisInput input, GroqClient groq,
-            InsightValidator validator) {
+            InsightValidator validator, OperationalAnalytics operations) {
         this.store = store;
         this.capacity = capacity;
         this.input = input;
         this.groq = groq;
         this.validator = validator;
+        this.operations = operations;
     }
 
     AnalysisView request(UUID owner, UUID conversation) {
@@ -61,7 +64,9 @@ class AnalysisService {
                 }
                 InsightContent content;
                 try {
-                    content = validator.validate(groq.completeJson(input.request(job.input())), job.input().userTexts());
+                    content = operations.measure("INSIGHTS", attempt > 0,
+                            () -> validator.validate(groq.completeJson(input.request(job.input()), GroqClient.Structure.CONVERSATION_INSIGHT),
+                                    job.input().userTexts()));
                 } catch (ValidationFailure invalid) {
                     LOG.debug("analysis validation category={} attempt={}", invalid.getMessage(), attempt + 1);
                     reason = "INVALID_PROVIDER_OUTPUT";

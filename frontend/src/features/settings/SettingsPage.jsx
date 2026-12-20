@@ -10,6 +10,8 @@ import { saveConsent, savePreferences, saveTimezone } from '../privacy/privacyAp
 import { usePrivacyData } from '../privacy/usePrivacyData.js'
 import WorkspaceLayout, { LoadingPanel } from '../privacy/WorkspaceLayout.jsx'
 import NotificationSettings from '../notifications/NotificationSettings.jsx'
+import AnalyticsChoice from './AnalyticsChoice.jsx'
+import EmailVerificationStatus from '../verification/EmailVerificationStatus.jsx'
 
 function SettingsContent({ data, client, logout, deleteAccount }) {
   const navigate = useNavigate()
@@ -63,24 +65,27 @@ function SettingsContent({ data, client, logout, deleteAccount }) {
   const privacyAccepted = consent.consents.PRIVACY_POLICY.currentVersionAccepted
 
   useEffect(() => {
-    if (hash === '#notification-preferences') document.getElementById('notification-preferences')?.scrollIntoView?.()
+    if (hash === '#notification-preferences' || hash === '#email-verification') {
+      document.getElementById(hash.slice(1))?.scrollIntoView?.()
+    }
   }, [hash, privacyAccepted])
 
   return (
     <>
-      <div className="workspace-actions">
+      <header className="app-page-heading">
         <h1>Settings</h1>
-        <Link to="/dashboard" className="workspace-text-button">Back to dashboard</Link>
-      </div>
+        <p>Manage your profile, reminders, and privacy preferences.</p>
+      </header>
       {message && <p className="workspace-message" role={message.error ? 'alert' : 'status'}>{message.text}</p>}
       <section className="workspace-card">
         <h2>Profile</h2>
-        <dl className="mt-4 grid gap-2">
-          <div><dt className="font-semibold">Name</dt><dd>{data.profile.name}</dd></div>
-          <div><dt className="font-semibold">Email</dt><dd>{data.profile.email}</dd></div>
-          <div><dt className="font-semibold">Account created</dt>
+        <dl className="workspace-profile">
+          <div><dt>Name</dt><dd>{data.profile.name}</dd></div>
+          <div><dt>Email</dt><dd>{data.profile.email}</dd></div>
+          <div><dt>Account created</dt>
             <dd><time dateTime={data.profile.createdAt}>{new Date(data.profile.createdAt).toLocaleDateString()}</time></dd></div>
         </dl>
+        <EmailVerificationStatus client={client} />
       </section>
       <section className="workspace-card">
         <h2>Preferences</h2>
@@ -99,6 +104,7 @@ function SettingsContent({ data, client, logout, deleteAccount }) {
         <p>Privacy notice version {consent.policyVersion} · {privacyAccepted ? 'Acknowledged' : 'Acknowledgement required'}</p>
         <PrivacyNotice version={consent.policyVersion} />
         {!privacyAccepted && <Link to="/onboarding" className="workspace-text-button">Review privacy and finish setup</Link>}
+        {privacyAccepted && <AnalyticsChoice client={client} />}
         {optionalConsents.map(({ type, title, description, disabled }) => {
           const granted = consent.consents[type].granted
           const action = granted ? 'Withdraw ' : 'Grant '
@@ -135,7 +141,7 @@ export default function SettingsPage() {
   const data = usePrivacyData(client, true)
 
   return (
-    <WorkspaceLayout notifications={data.status === 'ready' && data.consent.consents.PRIVACY_POLICY.currentVersionAccepted}>
+    <WorkspaceLayout title="Settings" notifications={data.status === 'ready' && data.consent.consents.PRIVACY_POLICY.currentVersionAccepted}>
       {data.status === 'ready' ? <SettingsContent data={data} client={client} logout={logout} deleteAccount={deleteAccount} />
         : <LoadingPanel loading={data.status === 'loading'} retry={data.reload} />}
     </WorkspaceLayout>

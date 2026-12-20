@@ -3,7 +3,6 @@ package com.mindreflect.web;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import com.mindreflect.auth.registration.DuplicateEmailException;
 import com.mindreflect.auth.login.InvalidLoginPasswordException;
 import com.mindreflect.security.AuthRateLimiter;
 
@@ -54,12 +53,6 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         }
         return new ResponseEntity<>(new ApiError(status.value(), "REQUEST_ERROR", "The request could not be accepted."),
                 headers, status);
-    }
-
-    @ExceptionHandler(DuplicateEmailException.class)
-    ResponseEntity<ApiError> duplicateEmail(DuplicateEmailException exception) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(409, "EMAIL_ALREADY_REGISTERED",
-                exception.getMessage(), Map.of("email", exception.getMessage())));
     }
 
     @ExceptionHandler(InvalidLoginPasswordException.class)

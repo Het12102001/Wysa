@@ -77,6 +77,14 @@ function open(path, { allowed = true, anonymous = false, initial = [], send } = 
 }
 
 describe('chat workspace', () => {
+  it('opens a new conversation with a selected prompt ready to edit', async () => {
+    const { user, server } = open('/chat')
+    await user.click(await screen.findByRole('button', { name: 'Something good happened today.' }))
+    const message = await screen.findByRole('textbox', { name: 'Message' })
+    expect(message).toHaveValue('Something good happened today.')
+    expect(server.requests).toHaveLength(0)
+  })
+
   it('creates and selects conversations and uses a starter as an unsent draft', async () => {
     const { user, server } = open('/chat')
     expect(await screen.findByRole('heading', { name: 'Make space to reflect' })).toBeVisible()

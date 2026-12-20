@@ -146,3 +146,7 @@ Milestone 9 adds **Weekly reflection** on the dashboard. Start with the last com
 Milestone 10 adds **Monthly reflection**. Select one of the last 12 completed calendar months, view mood coverage and clipped weekly summaries, and compare against the previous month. Monthly reflections use the same consent and feedback workflow with a separate narrative prompt and evidence rules. [Monthly reporting](docs/monthly-reports.md)
 
 Milestone 11 adds the notification bell and a history of weekly and monthly reflection reminders. Use **Settings → Report notifications** to choose cadences, delivery channels, and local quiet hours. Email is disabled by default and requires explicit opt-in and a verified address. [Notifications and local delivery testing](docs/notifications-and-delivery.md)
+
+In **Settings → Profile**, request a verification link when email is configured. Verifying the address leaves reminder delivery off until you enable it. [Email verification](docs/email-verification.md) · [Production readiness](docs/production-readiness.md)
+
+Milestone 12 adds the protected admin workspace at `/admin`. Administrators can manage account status, review audited actions, and explore UTC aggregate product metrics. Users can enable optional product measurement from Settings. Use the disposable synthetic browser workflow to review the workspace locally. [Admin setup and verification](docs/admin-dashboard.md) · [Metric definitions](docs/metric-dictionary.md)

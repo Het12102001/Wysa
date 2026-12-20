@@ -305,10 +305,10 @@ class PrivacyIntegrationTest {
         String email = UUID.randomUUID() + "@example.test";
         var registered = send("POST", "/api/v1/auth/register", null, Map.of("name", "Test User", "email", email, "password", PASSWORD));
         assertThat(registered.statusCode()).isEqualTo(201);
-        UUID id = UUID.fromString(body(registered).path("id").asString());
         var loggedIn = send("POST", LOGIN, null, Map.of("email", email, "password", PASSWORD));
         assertThat(loggedIn.statusCode()).isEqualTo(200);
-        return new Account(id, body(loggedIn).path("accessToken").asString());
+        return new Account(UUID.fromString(body(loggedIn).path("user").path("id").asString()),
+                body(loggedIn).path("accessToken").asString());
     }
 
     private HttpResponse<String> change(Account account, String type, boolean allowed, String version) throws Exception {

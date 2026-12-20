@@ -1,15 +1,13 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.jsx'
-import { Brand } from '../auth/AuthLayout.jsx'
+import AppFrame from '../../components/AppFrame.jsx'
 import useMoodResource from '../mood/useMoodResource.js'
 import { weeklyApi, weeklyPath } from './weeklyApi.js'
 import { formatWeek, weeklyStatus } from './weeklyDisplay.js'
 import WeeklyReportContents from './WeeklyReportContents.jsx'
 import ReportDetail from './ReportDetail.jsx'
 import ReportHistory from './ReportHistory.jsx'
-import NotificationBell from '../notifications/NotificationBell.jsx'
-import './weekly.css'
 
 function WeeklyHome({ api }) {
   const [query] = useSearchParams()
@@ -41,7 +39,7 @@ function WeeklyHome({ api }) {
   }
 
   return <>
-    <header className="weekly-hero">
+    <header className="app-page-heading weekly-hero">
       {report && <p className="weekly-date">{formatWeek(report.period)}</p>}
       <h1>Weekly reflections</h1>
       <p className="weekly-overview">{weekStart ? 'Revisit this completed week at your own pace.' : 'Revisit your last completed week at your own pace.'}</p>
@@ -67,11 +65,8 @@ export default function WeeklyReportsPage() {
   const { client } = useAuth()
   const { reportId } = useParams()
   const api = useMemo(() => weeklyApi(client), [client])
-  return <div className="weekly-shell">
-    <header className="weekly-top"><Brand /><nav aria-label="Workspace">
-      <Link to="/dashboard">Dashboard</Link><Link to="/reports/monthly">Monthly</Link><Link to="/mood">Mood</Link><Link to="/chat">Chat</Link><Link to="/settings">Settings</Link><NotificationBell />
-    </nav></header>
-    <main className="weekly-main">{reportId ? <ReportDetail key={reportId} id={reportId} api={api} path={weeklyPath} label="weekly"
-      formatPeriod={formatWeek} Contents={WeeklyReportContents} /> : <WeeklyHome api={api} />}</main>
-  </div>
+  return <AppFrame title="Weekly reflections" contentClass="app-page weekly-shell">
+    <div className="weekly-main">{reportId ? <ReportDetail key={reportId} id={reportId} api={api} path={weeklyPath} label="weekly"
+      formatPeriod={formatWeek} Contents={WeeklyReportContents} /> : <WeeklyHome api={api} />}</div>
+  </AppFrame>
 }

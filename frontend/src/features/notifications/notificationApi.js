@@ -33,7 +33,7 @@ export function emailNotification(params) {
 }
 
 export function notificationReturn(path, query = '', hash = '') {
-  if (path === '/settings' && hash === '#notification-preferences') return '/settings#notification-preferences'
+  if (path === '/settings' && ['#notification-preferences', '#email-verification'].includes(hash)) return '/settings' + hash
   if (path !== notificationsPath) return null
   const id = emailNotification(new URLSearchParams(query))
   return id ? notificationsPath + '?open=' + id + '&channel=email' : notificationsPath

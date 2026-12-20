@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
-import { LogOut } from 'lucide-react'
+import { ArrowRight, LogOut, MessageCircle } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.jsx'
-import { Brand } from '../auth/AuthLayout.jsx'
+import AppFrame from '../../components/AppFrame.jsx'
 import DashboardMood from '../mood/DashboardMood.jsx'
 import DashboardReport from '../reports/DashboardReport.jsx'
 import { getConsent } from '../privacy/privacyApi.js'
-import NotificationBell from '../notifications/NotificationBell.jsx'
 
 export default function Dashboard() {
   const { user, logout, client } = useAuth()
@@ -55,9 +54,11 @@ export default function Dashboard() {
   if (policy === 'required') return <Navigate to="/onboarding" replace />
 
   return (
-    <div className="registration-shell mx-auto w-full max-w-[88rem] px-6 sm:px-12 lg:px-16">
-      <div className="notification-header"><Brand />{policy === 'accepted' && <NotificationBell />}</div>
-      <main className="mx-auto my-10 max-w-3xl rounded-3xl border border-[#dedfd2] bg-[#fbfaf5] p-7 sm:p-12">
+    <AppFrame title="Dashboard" contentClass="app-page" notifications={policy === 'accepted'} footer={
+      <button type="button" className="dashboard-sign-out" onClick={signOut} disabled={pending}>
+        <LogOut size={17} aria-hidden="true" /> {pending ? 'Signing out…' : 'Sign out'}
+      </button>
+    }>
         {policy === 'checking' && <p role="status">Checking setup…</p>}
         {policy === 'unavailable' && (
           <div>
@@ -67,25 +68,26 @@ export default function Dashboard() {
         )}
         {policy === 'accepted' && (
           <>
-            <h1 className="break-words font-serif text-4xl tracking-tight">Welcome, {profile?.name ?? user.name}</h1>
-            <p className="mt-4 leading-relaxed text-[#48584e]">Start a reflection or return to a conversation.</p>
-            <Link to="/chat" className="workspace-action mt-4">Start a conversation</Link>
-            <DashboardReport />
-            <DashboardReport monthly />
-            <DashboardMood />
+            <header className="app-page-heading dashboard-heading"><h1>Welcome, {profile?.name ?? user.name}</h1></header>
+            <section className="dashboard-reflect" aria-labelledby="dashboard-reflect-heading">
+              <div>
+                <span className="dashboard-reflect-icon"><MessageCircle size={20} aria-hidden="true" /></span>
+                <h2 id="dashboard-reflect-heading">Take a moment to reflect</h2>
+                <p>Talk through your day and explore what’s on your mind.</p>
+                <Link to="/chat" className="dashboard-cta">Start a conversation <ArrowRight size={17} aria-hidden="true" /></Link>
+              </div>
+            </section>
+            <div className="dashboard-grid">
+              <DashboardMood />
+              <section className="dashboard-reports" aria-labelledby="dashboard-reports-heading">
+                <h2 id="dashboard-reports-heading">Your reflections</h2>
+                <DashboardReport />
+                <DashboardReport monthly />
+              </section>
+            </div>
           </>
         )}
         {notice && <p role="alert" className="registration-notice mt-5">{notice}</p>}
-        <nav aria-label="Workspace" className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
-          <Link to="/mood" className="registration-home">Mood</Link>
-          <Link to="/reports/weekly" className="registration-home">Reports</Link>
-          <Link to="/chat" className="registration-home">Chat</Link>
-          <Link to="/settings" className="registration-home">Settings</Link>
-          <button type="button" className="registration-home" onClick={signOut} disabled={pending}>
-            <LogOut size={17} aria-hidden="true" /> {pending ? 'Signing out…' : 'Sign out'}
-          </button>
-        </nav>
-      </main>
-    </div>
+    </AppFrame>
   )
 }

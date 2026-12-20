@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.mindreflect.consent.ConsentService;
+import com.mindreflect.analytics.ProductAnalytics;
 import com.mindreflect.preferences.PreferencesService;
 import com.mindreflect.users.User;
 import com.mindreflect.users.UserRepository;
@@ -26,14 +27,16 @@ class MoodService {
     private final PreferencesService preferences;
     private final ConsentService consent;
     private final Clock clock;
+    private final ProductAnalytics analytics;
 
     MoodService(MoodEntryRepository entries, UserRepository users, PreferencesService preferences, ConsentService consent,
-            Clock clock) {
+            Clock clock, ProductAnalytics analytics) {
         this.entries = entries;
         this.users = users;
         this.preferences = preferences;
         this.consent = consent;
         this.clock = clock;
+        this.analytics = analytics;
     }
 
     @Transactional(readOnly = true)
@@ -55,6 +58,7 @@ class MoodService {
         var existing = entries.findByOwnerIdAndEntryDate(owner, current.entryDate());
         var entry = existing.orElseGet(() -> new MoodEntry(owner, current.entryDate()));
         entry.update(score, note);
+        if (existing.isEmpty()) analytics.actionOncePerDay(owner, ProductAnalytics.Feature.MOOD);
         return new Saved(current.withEntry(entries.saveAndFlush(entry).view()), existing.isEmpty());
     }
 

@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Bell } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import useMoodResource from '../mood/useMoodResource.js'
 import { notificationApi, notificationChanged, notificationsPath } from './notificationApi.js'
 import NotificationItems from './NotificationItems.jsx'
-import './notifications.css'
 
 export default function NotificationBell() {
   const { client } = useAuth()
@@ -16,9 +15,13 @@ export default function NotificationBell() {
   const loadPreview = useCallback((signal) => open ? api.list(0, 3, signal) : Promise.resolve(null), [api, open])
   const count = useMoodResource(loadCount)
   const preview = useMoodResource(loadPreview)
+  const previousLocation = useRef(key)
 
   useEffect(() => {
-    count.reload()
+    if (previousLocation.current !== key) {
+      previousLocation.current = key
+      count.reload()
+    }
   }, [key, count.reload])
 
   useEffect(() => {

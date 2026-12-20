@@ -1,16 +1,13 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.jsx'
-import { Brand } from '../auth/AuthLayout.jsx'
+import AppFrame from '../../components/AppFrame.jsx'
 import useMoodResource from '../mood/useMoodResource.js'
 import ReportDetail from './ReportDetail.jsx'
 import ReportHistory from './ReportHistory.jsx'
 import MonthlyReportContents from './MonthlyReportContents.jsx'
-import { monthlyApi, monthlyPath, weeklyPath } from './weeklyApi.js'
+import { monthlyApi, monthlyPath } from './weeklyApi.js'
 import { formatMonth, monthOptions, monthlyStatus } from './monthlyDisplay.js'
-import NotificationBell from '../notifications/NotificationBell.jsx'
-import './weekly.css'
-import './monthly.css'
 
 function MonthSelector({ latest, selected, change }) {
   if (!latest) return null
@@ -61,7 +58,7 @@ function MonthHome({ api, latest }) {
   }
 
   return <>
-    <header className="weekly-hero monthly-hero">
+    <header className="app-page-heading weekly-hero">
       <h1>Monthly reflections</h1>
       <p className="weekly-overview">Revisit the moments, routines, and concerns you recorded over a full calendar month.</p>
       <MonthSelector latest={latest.data} selected={chosen} change={choose} />
@@ -89,16 +86,13 @@ export default function MonthlyReportsPage() {
   const navigate = useNavigate()
   const api = useMemo(() => monthlyApi(client), [client])
   const latest = useMoodResource(api.availability)
-  return <div className="weekly-shell monthly-shell">
-    <header className="weekly-top"><Brand /><nav aria-label="Workspace">
-      <Link to="/dashboard">Dashboard</Link><Link to={weeklyPath}>Weekly</Link><Link to="/mood">Mood</Link><Link to="/settings">Settings</Link><NotificationBell />
-    </nav></header>
-    <main className="weekly-main">
+  return <AppFrame title="Monthly reflections" contentClass="app-page weekly-shell monthly-shell">
+    <div className="weekly-main">
       {reportId
         ? <ReportDetail key={reportId} id={reportId} api={api} path={monthlyPath} label="monthly" formatPeriod={formatMonth} statuses={monthlyStatus}
             Contents={MonthlyReportContents} selector={(period) => <MonthSelector latest={latest.data} selected={period?.start.slice(0, 7)}
               change={(month) => navigate(monthlyPath + '?month=' + month)} />} />
         : <MonthHome api={api} latest={latest} />}
-    </main>
-  </div>
+    </div>
+  </AppFrame>
 }

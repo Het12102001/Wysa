@@ -3,6 +3,8 @@ package com.mindreflect.notifications;
 import java.security.Principal;
 import java.util.UUID;
 
+import com.mindreflect.security.AuthRateLimiter;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.CacheControl;
@@ -13,8 +15,12 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/notifications")
 class NotificationController {
     private final NotificationService notifications;
+    private final AuthRateLimiter limiter;
 
-    NotificationController(NotificationService notifications) { this.notifications = notifications; }
+    NotificationController(NotificationService notifications, AuthRateLimiter limiter) {
+        this.notifications = notifications;
+        this.limiter = limiter;
+    }
 
     @GetMapping
     ResponseEntity<NotificationService.Page> list(Principal principal, @RequestParam(defaultValue = "0") int page,
@@ -55,7 +61,9 @@ class NotificationController {
     }
 
     @PutMapping("/preferences")
-    ResponseEntity<NotificationPreferences> update(Principal principal, @RequestBody @Valid NotificationPreferences.Change request) {
+    ResponseEntity<NotificationPreferences> update(Principal principal, @RequestBody @Valid NotificationPreferences.Change request,
+            HttpServletRequest servletRequest) {
+        limiter.check(AuthRateLimiter.Action.NOTIFICATION_PREFERENCES, servletRequest.getRemoteAddr(), principal.getName());
         return ok(notifications.updatePreferences(owner(principal), request));
     }
 

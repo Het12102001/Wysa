@@ -41,7 +41,7 @@ export default function MoodTrends({ api, today, revision }) {
   return (
     <section className="mood-panel mood-trends" aria-labelledby="mood-trend-heading">
       <div className="mood-panel-head">
-        <div><h2 id="mood-trend-heading">Mood over time</h2><p className="mood-muted">Your recorded check-ins across the period.</p></div>
+        <div><h2 id="mood-trend-heading">Mood over time</h2><p className="mood-muted">Based on the days you checked in.</p></div>
         <div className="mood-toggle" role="group" aria-label="Trend period">
           {[7, 30].map((period) => (
             <button type="button" key={period} aria-pressed={days === period} onClick={() => setDays(period)}>{period} days</button>

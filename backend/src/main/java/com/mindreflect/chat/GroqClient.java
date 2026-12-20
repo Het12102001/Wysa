@@ -6,6 +6,7 @@ import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -14,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -27,16 +29,22 @@ public class GroqClient {
 
     private static final Logger LOG = LoggerFactory.getLogger(GroqClient.class);
     private static final int MAX_RESPONSE_BYTES = 65536;
+    private static final List<String> STRICT_MODELS = List.of("openai/gpt-oss-120b", "openai/gpt-oss-20b");
     private final ChatProperties config;
     private final ObjectMapper json;
     private final RestClient http;
+    private final Map<Structure, Object> schemas = new EnumMap<>(Structure.class);
 
-    GroqClient(ChatProperties config, ObjectMapper json, Environment environment) {
+    GroqClient(ChatProperties config, ObjectMapper json, Environment environment) throws IOException {
         this.config = config;
         this.json = json;
         URI base = URI.create(config.baseUrl());
         boolean loopback = List.of("localhost", "127.0.0.1", "[::1]").contains(base.getHost() == null ? "" : base.getHost());
         boolean localHttp = "http".equals(base.getScheme()) && loopback && !environment.acceptsProfiles(Profiles.of("prod"));
+        if (environment.acceptsProfiles(Profiles.of("prod"))
+                && !base.toString().replaceFirst("/+$", "").equals("https://api.groq.com/openai/v1")) {
+            throw new IllegalArgumentException("Production Groq requests require the official HTTPS API origin.");
+        }
         if (base.getHost() == null || (!"https".equals(base.getScheme()) && !localHttp)
                 || base.getRawUserInfo() != null || base.getRawQuery() != null || base.getRawFragment() != null) {
             throw new IllegalArgumentException("GROQ_BASE_URL requires HTTPS, or loopback HTTP for local verification.");
@@ -51,17 +59,26 @@ public class GroqClient {
         factory.setConnectTimeout(Duration.ofSeconds(config.connectTimeoutSeconds()));
         factory.setReadTimeout(Duration.ofSeconds(config.readTimeoutSeconds()));
         this.http = RestClient.builder().baseUrl(base.toString().replaceFirst("/+$", "")).requestFactory(factory).build();
+        if (STRICT_MODELS.contains(config.model())) {
+            for (Structure structure : Structure.values()) {
+                try (var schema = new ClassPathResource("prompts/" + structure.name.replace('_', '-') + "-schema.json").getInputStream()) {
+                    schemas.put(structure, Map.of("type", "json_schema", "json_schema",
+                            Map.of("name", structure.name, "strict", true, "schema", json.readTree(schema))));
+                }
+            }
+        }
     }
 
     String complete(List<ProviderMessage> messages) {
-        return complete(messages, false);
+        return complete(messages, null);
     }
 
-    public String completeJson(List<ProviderMessage> messages) {
-        return complete(messages, true);
+    public String completeJson(List<ProviderMessage> messages, Structure structure) {
+        return complete(messages, structure);
     }
 
-    private String complete(List<ProviderMessage> messages, boolean structured) {
+    private String complete(List<ProviderMessage> messages, Structure structure) {
+        boolean structured = structure != null;
         if (config.apiKey() == null || config.apiKey().isBlank()) {
             throw unavailable();
         }
@@ -72,9 +89,10 @@ public class GroqClient {
         request.put("max_completion_tokens", config.maxCompletionTokens());
         request.put("temperature", structured ? 0.1 : config.temperature());
         if (structured) {
-            request.put("response_format", Map.of("type", "json_object"));
+            request.put("response_format", schemas.getOrDefault(structure, Map.of("type", "json_object")));
+            if (schemas.containsKey(structure)) request.put("reasoning_effort", "low");
         }
-        if (List.of("openai/gpt-oss-120b", "openai/gpt-oss-20b").contains(config.model())) {
+        if (!structured && STRICT_MODELS.contains(config.model())) {
             request.put("include_reasoning", false);
         }
 
@@ -93,6 +111,13 @@ public class GroqClient {
             LOG.warn("AI provider request ended after {} ms with {}", elapsed(started), sanitized.error().code());
             throw sanitized;
         }
+    }
+
+    public enum Structure {
+        CONVERSATION_INSIGHT("conversation_insight"), REPORT_REFLECTION("report_reflection");
+
+        private final String name;
+        Structure(String name) { this.name = name; }
     }
 
     private String read(ClientHttpResponse response, int maxCharacters) throws IOException {

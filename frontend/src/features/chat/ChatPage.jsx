@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Menu, Plus, Sprout } from 'lucide-react'
+import { Archive, ArrowRight, Menu, MessageCircle, Plus, Sprout } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { useAuth } from '../auth/AuthProvider.jsx'
-import { Brand } from '../auth/AuthLayout.jsx'
-import NotificationBell from '../notifications/NotificationBell.jsx'
+import AppFrame from '../../components/AppFrame.jsx'
 import { getConsent } from '../privacy/privacyApi.js'
 import { conversationApi } from './chatApi.js'
 import ConversationThread from './ConversationThread.jsx'
-import './chat.css'
+import ChatStarters from './ChatStarters.jsx'
 
 const emptyList = { items: [], hasNext: false }
 
 export default function ChatPage() {
-  const { client, user } = useAuth()
+  const { client } = useAuth()
   const { conversationId } = useParams()
   const navigate = useNavigate()
   const api = useMemo(() => conversationApi(client), [client])
@@ -88,13 +87,14 @@ export default function ChatPage() {
     }
   }
 
-  async function create() {
+  async function create(starter) {
     if (createPending.current) return
     createPending.current = true
     setCreating(true)
     setListError('')
     try {
       const conversation = await api.create()
+      if (starter) drafts.current.set(conversation.id, { content: starter, attempt: null })
       setFilter('ACTIVE')
       setDrawerOpen(false)
       reload()
@@ -109,18 +109,18 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="chat-shell">
-      <div className="chat-top">
-        <Brand />
-        <nav aria-label="Account"><span>{user.name}</span><Link to="/settings">Settings</Link><Link to="/dashboard">Dashboard</Link><NotificationBell /></nav>
-      </div>
+    <AppFrame title="AI Chat" contentClass="chat-shell">
       <div className="chat-mobile-tools">
         <button type="button" className="chat-outline" aria-expanded={drawerOpen} aria-controls="chat-sidebar"
           onClick={() => setDrawerOpen(!drawerOpen)}><Menu size={17} aria-hidden="true" /> Conversations</button>
+        <button type="button" className="chat-primary" disabled={creating} onClick={() => create()}>
+          <Plus size={17} aria-hidden="true" /> New chat
+        </button>
       </div>
-      <main className="chat-workspace">
+      <div className="chat-workspace">
         <aside id="chat-sidebar" className={drawerOpen ? 'chat-sidebar chat-drawer-open' : 'chat-sidebar'}>
-          <button type="button" className="chat-primary" disabled={creating} onClick={create}>
+          <div className="chat-sidebar-heading"><h2>Conversations</h2></div>
+          <button type="button" className="chat-primary chat-new" disabled={creating} onClick={() => create()}>
             <Plus size={18} aria-hidden="true" /> {creating ? 'Creating…' : 'New conversation'}
           </button>
           <div className="chat-filter" role="group" aria-label="Conversation status">
@@ -134,12 +134,17 @@ export default function ChatPage() {
           {listError && <div className="chat-error" role="alert">{listError}{' '}
             <button type="button" className="chat-link" onClick={reload}>Retry list</button></div>}
           {loading && listing.items.length === 0 && <p role="status">Loading conversations…</p>}
-          {!loading && !listError && listing.items.length === 0 && <p className="chat-hint">No {filter.toLowerCase()} conversations.</p>}
+          {!loading && !listError && listing.items.length === 0 && <div className="chat-history-empty">
+            {filter === 'ACTIVE' ? <MessageCircle size={19} aria-hidden="true" /> : <Archive size={19} aria-hidden="true" />}
+            <p>No {filter.toLowerCase()} conversations.</p>
+          </div>}
           <ul className="chat-list" aria-label="Conversation history">
             {listing.items.map((item) => (
               <li key={item.id}>
                 <Link to={'/chat/' + item.id} onClick={() => setDrawerOpen(false)}
-                  aria-current={item.id === conversationId ? 'page' : undefined}>{item.title}</Link>
+                  aria-current={item.id === conversationId ? 'page' : undefined}>
+                  <MessageCircle size={16} strokeWidth={1.7} aria-hidden="true" /><span>{item.title}</span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -148,13 +153,21 @@ export default function ChatPage() {
         {conversationId ? <ConversationThread key={conversationId} id={conversationId} api={api} permission={permission}
           drafts={drafts.current} onPermissionRejected={() => setPermission('blocked')} onChanged={reload}
           onRemoved={() => { drafts.current.delete(conversationId); reload(); navigate('/chat', { replace: true }) }} />
-          : <section className="chat-placeholder">
-            <span className="brand-mark"><Sprout size={22} aria-hidden="true" /></span>
-            <h1>Make space to reflect</h1>
-            <p>Start a conversation or revisit one from your history.</p>
-            <button type="button" className="chat-primary chat-start" disabled={creating} onClick={create}>Start a conversation</button>
+          : <section className="chat-empty" aria-labelledby="chat-empty-title">
+            <div className="chat-empty-inner">
+              <div className="chat-hero">
+                <span className="chat-hero-mark"><Sprout size={24} strokeWidth={1.7} aria-hidden="true" /></span>
+                <h1 id="chat-empty-title">Make space to reflect</h1>
+                <p>Explore what’s on your mind, one conversation at a time.</p>
+                <button type="button" className="chat-start" disabled={creating} onClick={() => create()}>
+                  Start a conversation <ArrowRight size={17} aria-hidden="true" />
+                </button>
+              </div>
+              <h2 className="chat-starters-heading">Start with a prompt</h2>
+              <ChatStarters disabled={creating} onChoose={create} />
+            </div>
           </section>}
-      </main>
-    </div>
+      </div>
+    </AppFrame>
   )
 }

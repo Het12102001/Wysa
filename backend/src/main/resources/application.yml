@@ -71,6 +71,8 @@ app:
       delete-account: ${AUTH_RATE_DELETE_ACCOUNT:5}
 
 logging:
+  pattern:
+    correlation: "[requestId=%X{requestId:-}] "
   level:
     # Constraint errors may contain values from the rejected row.
     org.hibernate.orm.jdbc.error: "OFF"

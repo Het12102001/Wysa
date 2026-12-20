@@ -1,16 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Archive, ArchiveRestore, ArrowUp, Pencil, Send, Sprout, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowUp, MessageCircle, Pencil, Sprout, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import ConversationDialog from './ConversationDialog.jsx'
 import ConversationInsight from './ConversationInsight.jsx'
-
-const starters = [
-  'I want to reflect on my day.',
-  'I’ve been feeling stressed lately.',
-  'Help me understand how I’m feeling.',
-  'Something good happened today.',
-]
+import ChatStarters from './ChatStarters.jsx'
 const failureMessages = {
   AI_SERVICE_UNAVAILABLE: 'MindReflect AI is temporarily unavailable. Your message is still here.',
   AI_SERVICE_TIMEOUT: 'The reply took too long. Your message is still here.',
@@ -66,7 +60,7 @@ export default function ConversationThread({ id, api, permission, drafts, onPerm
     } else {
       pane.scrollTop = pane.scrollHeight
     }
-  }, [history.items])
+  }, [history.items, pending])
 
   async function loadOlder() {
     if (fetchingOlder.current || !history.nextCursor) return
@@ -179,7 +173,10 @@ export default function ConversationThread({ id, api, permission, drafts, onPerm
   return (
     <section className="chat-thread" aria-label="Conversation">
       <div className="chat-thread-header">
-        <h1>{conversation.title}</h1>
+        <div className="chat-thread-title">
+          <span className="chat-thread-icon"><MessageCircle size={20} aria-hidden="true" /></span>
+          <h1>{conversation.title}</h1>
+        </div>
         <div className="chat-controls chat-thread-actions">
           <button type="button" className="chat-outline" disabled={pending} onClick={() => setAction('rename')}>
             <Pencil size={15} aria-hidden="true" /> Rename
@@ -187,7 +184,7 @@ export default function ConversationThread({ id, api, permission, drafts, onPerm
           <button type="button" className="chat-outline" disabled={pending} onClick={toggleArchive}>
             <ArchiveIcon size={15} aria-hidden="true" /> {archived ? 'Restore' : 'Archive'}
           </button>
-          <button type="button" className="chat-outline" onClick={() => setAction('delete')}>
+          <button type="button" className="chat-outline chat-remove" onClick={() => setAction('delete')}>
             <Trash2 size={15} aria-hidden="true" /> Delete
           </button>
         </div>
@@ -202,28 +199,25 @@ export default function ConversationThread({ id, api, permission, drafts, onPerm
           <div className="chat-welcome">
             <span className="brand-mark"><Sprout size={22} aria-hidden="true" /></span>
             <h2>What’s on your mind today?</h2>
-            <p>A quiet space to reflect on your day, explore your feelings, and take things one step at a time.</p>
-            {!archived && <div className="chat-starters">
-              {starters.map((starter) => (
-                <button type="button" className="chat-outline" key={starter} disabled={pending}
-                  onClick={() => { changeDraft(starter); composer.current?.focus() }}>{starter}</button>
-              ))}
-            </div>}
+            <p>Write a message below or choose a prompt to get started.</p>
+            {!archived && <ChatStarters disabled={pending} onChoose={(starter) => {
+              changeDraft(starter)
+              composer.current?.focus()
+            }} />}
           </div>
         )}
         <ol className="chat-messages" aria-label="Messages">
           {history.items.map(({ id: messageId, sender, content }) => (
             <li key={messageId} className={sender === 'USER' ? 'chat-message chat-user' : 'chat-message'}>
-              <span>{sender === 'USER' ? 'You' : 'MindReflect AI'}</span><p>{content}</p>
+              {sender !== 'USER' && <span className="chat-avatar"><Sprout size={18} strokeWidth={1.75} aria-hidden="true" /></span>}
+              <div className="chat-message-body"><span>{sender === 'USER' ? 'You' : 'MindReflect AI'}</span><p>{content}</p></div>
             </li>
           ))}
         </ol>
         <ConversationInsight api={api} id={id} version={analysisVersion} />
-        {pending && <p role="status" className="chat-pending">MindReflect AI is preparing a reply…</p>}
+        {pending && <p role="status" className="chat-pending"><span aria-hidden="true" />MindReflect AI is preparing a reply…</p>}
       </div>
       <form className="chat-composer" onSubmit={send} aria-busy={pending}>
-        <p className="chat-hint">MindReflect AI is a wellness companion. For therapy, contact a licensed professional.
-          For emergencies, contact your local emergency services.</p>
         {archived && <p className="chat-notice">This conversation is archived. Restore it to send a message.</p>}
         {permission === 'blocked' && <p className="chat-notice">Sending requires current privacy acknowledgement and AI processing consent.{' '}
           <Link to="/settings" className="chat-link">Manage consent in Settings</Link>. You can still read your conversations.</p>}
@@ -240,10 +234,12 @@ export default function ConversationThread({ id, api, permission, drafts, onPerm
               }
             }} />
           <button type="submit" className="chat-primary" disabled={!canSend}>
-            <Send size={17} aria-hidden="true" /> {failed ? 'Retry message' : 'Send'}
+            <ArrowUp size={18} aria-hidden="true" /> {failed ? 'Retry message' : 'Send'}
           </button>
         </div>
         {length >= 3600 && <span className={length > 4000 ? 'chat-error' : 'chat-hint'}>{length} / 4000 characters</span>}
+        <p className="chat-hint chat-composer-help">MindReflect AI is a wellness companion. For therapy, contact a licensed professional.
+          For emergencies, contact your local emergency services.</p>
       </form>
       {action && <ConversationDialog action={action} title={conversation.title} onClose={() => setAction(null)}
         onConfirm={async (title) => {

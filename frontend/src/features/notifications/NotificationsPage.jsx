@@ -5,7 +5,6 @@ import WorkspaceLayout from '../privacy/WorkspaceLayout.jsx'
 import useMoodResource from '../mood/useMoodResource.js'
 import NotificationItems, { destinationFailure } from './NotificationItems.jsx'
 import { emailNotification, notificationApi, notificationDestination, refreshNotifications } from './notificationApi.js'
-import './notifications.css'
 
 function EmailDestination({ id, api }) {
   const navigate = useNavigate()
@@ -50,10 +49,10 @@ function Center({ api }) {
   }
 
   return <>
-    <div className="workspace-actions notification-center-heading">
+    <header className="app-page-heading">
       <h1>Notifications</h1>
-      <Link to="/dashboard" className="workspace-text-button">Back to dashboard</Link>
-    </div>
+      <p>Review reminders and open your reflections.</p>
+    </header>
     <section className="workspace-card">
       <div className="notification-center-tools">
         <h2>Recent reminders</h2>
@@ -78,7 +77,7 @@ export default function NotificationsPage() {
   const [params] = useSearchParams()
   const api = useMemo(() => notificationApi(client), [client])
   const id = emailNotification(params)
-  return <WorkspaceLayout notifications>
+  return <WorkspaceLayout title="Notifications" notifications>
     {id ? <EmailDestination key={id} id={id} api={api} /> : <Center api={api} />}
   </WorkspaceLayout>
 }

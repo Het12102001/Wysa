@@ -24,7 +24,10 @@ class WeeklyReportController {
 
     @GetMapping("/availability")
     ResponseEntity<ReportView> availability(Principal principal, @RequestParam(required = false) LocalDate weekStart) {
-        return ok(store.availability(owner(principal), CADENCE, weekStart));
+        var user = owner(principal);
+        var availability = store.availability(user, CADENCE, weekStart);
+        store.observeAvailability(user, CADENCE, availability);
+        return ok(availability);
     }
 
     @GetMapping

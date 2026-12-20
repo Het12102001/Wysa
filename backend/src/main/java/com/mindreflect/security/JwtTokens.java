@@ -73,11 +73,11 @@ public class JwtTokens {
         return decoder;
     }
 
-    public String issue(User user) {
+    public String issue(User user, UUID family) {
         Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         var claims = JwtClaimsSet.builder().subject(user.getId().toString())
                 .issuer(issuer).audience(List.of(audience)).issuedAt(now).expiresAt(now.plusSeconds(lifetime))
-                .id(UUID.randomUUID().toString()).claim("role", user.getRole().name()).build();
+                .id(UUID.randomUUID().toString()).claim("sid", family.toString()).claim("role", user.getRole().name()).build();
         return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
     }
 
@@ -94,8 +94,10 @@ public class JwtTokens {
                 && jwt.getAudience() != null && jwt.getAudience().contains(audience)
                 && issuedAt != null && !issuedAt.isAfter(now)
                 && expiresAt != null && expiresAt.isAfter(now) && expiresAt.isAfter(issuedAt)
+                && !expiresAt.isAfter(issuedAt.plusSeconds(lifetime))
                 && (notBefore == null || !notBefore.isAfter(now))
                 && isUuid(jwt.getSubject()) && isUuid(jwt.getId())
+                && jwt.getClaims().get("sid") instanceof String sessionId && isUuid(sessionId)
                 && jwt.getClaims().get("role") instanceof String role
                 && (UserRole.USER.name().equals(role) || UserRole.ADMIN.name().equals(role));
         return valid ? OAuth2TokenValidatorResult.success()

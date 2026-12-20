@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.mindreflect.preferences.PreferencesService;
+import com.mindreflect.analytics.ProductAnalytics;
 import com.mindreflect.users.User;
 import com.mindreflect.users.UserRepository;
 import com.mindreflect.web.ApiRequestException;
@@ -29,14 +30,16 @@ public class ConsentService {
     private final PreferencesService preferences;
     private final JdbcTemplate jdbc;
     private final Clock clock;
+    private final ProductAnalytics analytics;
 
     ConsentService(UserRepository users, ConsentEventRepository events, PreferencesService preferences,
-            JdbcTemplate jdbc, Clock clock) {
+            JdbcTemplate jdbc, Clock clock, ProductAnalytics analytics) {
         this.users = users;
         this.events = events;
         this.preferences = preferences;
         this.jdbc = jdbc;
         this.clock = clock;
+        this.analytics = analytics;
     }
 
     @Transactional(readOnly = true)
@@ -193,6 +196,8 @@ public class ConsentService {
     private void removeDerivedData(UUID userId, ConsentType type) {
         if (type == PRIVACY_POLICY) {
             jdbc.update("DELETE FROM notifications WHERE user_id = ? AND period_start IS NOT NULL", userId);
+            jdbc.update("UPDATE user_preferences SET analytics_enabled_at = NULL WHERE user_id = ?", userId);
+            analytics.clear(userId);
         }
         if (type != REPORT_GENERATION) {
             jdbc.update("""

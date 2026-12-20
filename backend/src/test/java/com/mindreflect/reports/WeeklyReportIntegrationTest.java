@@ -212,7 +212,7 @@ class WeeklyReportIntegrationTest {
         assertThat(result.path("statistics").path("evidence").get(0).path("observations").asInt()).isEqualTo(2);
         assertThat(result.toString()).doesNotContain("Cross-period topic", source.toString());
         assertThat(payload).doesNotContain("Cross-period topic", "Private raw message", "Private mood note", owner.id().toString(), "averageMood");
-        assertThat(payload).contains("response_format", "json_object");
+        assertThat(payload).contains("response_format", "json_schema", "report_reflection");
         assertThat(call("POST", PATH + "/generate", owner, null, 200).path("id").asString()).isEqualTo(id.toString());
         assertThat(CALLS).hasValue(1);
         assertThatThrownBy(() -> jdbc.update("""

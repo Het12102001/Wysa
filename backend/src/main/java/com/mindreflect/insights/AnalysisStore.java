@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import com.mindreflect.chat.ChatProperties;
+import com.mindreflect.analytics.ProductAnalytics;
 import com.mindreflect.chat.ConversationAnalysisSource;
 import com.mindreflect.consent.ConsentService;
 import com.mindreflect.consent.ConsentService.AnalysisAuthorization;
@@ -32,10 +33,11 @@ class AnalysisStore {
     private final String model;
     private final Clock clock;
     private final ObjectMapper json;
+    private final ProductAnalytics analytics;
 
     AnalysisStore(ChatInsightRepository insights, ConversationService conversations, ConversationAnalysisSource messages,
             UserRepository users, ConsentService consent, AnalysisInput input, AnalysisCapacity capacity, ChatProperties chat,
-            Clock clock, ObjectMapper json) {
+            Clock clock, ObjectMapper json, ProductAnalytics analytics) {
         this.insights = insights;
         this.conversations = conversations;
         this.messages = messages;
@@ -46,6 +48,7 @@ class AnalysisStore {
         this.model = chat.model();
         this.clock = clock;
         this.json = json;
+        this.analytics = analytics;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -115,6 +118,7 @@ class AnalysisStore {
         var row = attempt(job);
         if (row == null) return false;
         row.complete(content, clock.instant(), json);
+        analytics.action(job.owner(), ProductAnalytics.Feature.INSIGHTS);
         return true;
     }
 
