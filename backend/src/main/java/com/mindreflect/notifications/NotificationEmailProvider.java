@@ -84,6 +84,13 @@ public class NotificationEmailProvider {
                         + "\n\nYou can ignore this email if you did not request it.") == Outcome.ACCEPTED;
     }
 
+    public boolean sendPasswordReset(String recipient, UUID deliveryId, String token) {
+        String link = publicOrigin + "/reset-password#token=" + token;
+        return sendEmail(recipient, "password-reset/" + deliveryId, "Reset your MindReflect password",
+                "Choose a new password using this link within 30 minutes:\n\n" + link
+                        + "\n\nYou can ignore this email if you did not request it.") == Outcome.ACCEPTED;
+    }
+
     private Outcome sendEmail(String recipient, String idempotencyKey, String subject, String body) {
         if (!accepts(recipient)) return Outcome.FAILED;
         var builder = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(8))

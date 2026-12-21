@@ -17,6 +17,8 @@ public class AuthRateLimiter {
         DELETE_ACCOUNT,
         VERIFICATION_SEND,
         VERIFICATION_CONFIRM,
+        PASSWORD_RESET_SEND,
+        PASSWORD_RESET_CONFIRM,
         NOTIFICATION_PREFERENCES
     }
 
@@ -47,6 +49,8 @@ public class AuthRateLimiter {
                 Action.DELETE_ACCOUNT, new Limits(deleteSource, deleteAccount),
                 Action.VERIFICATION_SEND, new Limits(25, 5),
                 Action.VERIFICATION_CONFIRM, new Limits(45, 8),
+                Action.PASSWORD_RESET_SEND, new Limits(15, 3),
+                Action.PASSWORD_RESET_CONFIRM, new Limits(25, 5),
                 Action.NOTIFICATION_PREFERENCES, new Limits(120, 20));
     }
 

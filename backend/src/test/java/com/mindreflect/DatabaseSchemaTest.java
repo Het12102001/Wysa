@@ -103,6 +103,7 @@ class DatabaseSchemaTest {
                 "mood_entries: id user_id mood_score mood_label note entry_date created_at updated_at",
                 "notifications: id user_id report_id type title message is_read created_at read_at period_start period_end in_app email_group_id "
                         + "email_state email_attempts email_due_at email_lease email_uncertain clicked_at email_clicked_at attributed_at attributed_channel",
+                "password_resets: user_id email token_hash issued_at expires_at",
                 "refresh_tokens: id user_id token_hash token_family_id expires_at revoked_at replaced_by_token_id created_at",
                 "report_feedback: id report_id user_id helpfulness_rating is_accurate feedback created_at updated_at",
                 "reports: id user_id report_type period_start period_end timezone title summary mood_trends key_themes achievements challenges "
@@ -127,7 +128,7 @@ class DatabaseSchemaTest {
                 SELECT count(*) FROM information_schema.table_constraints
                 WHERE constraint_schema = current_schema() AND constraint_type = 'PRIMARY KEY'
                   AND table_name <> 'flyway_schema_history'
-                """)).isEqualTo(16L);
+                """)).isEqualTo(17L);
     }
 
     @Test
@@ -429,7 +430,7 @@ class DatabaseSchemaTest {
     @Test
     void validatesFlywayHistoryAfterApplicationRestarts() throws SQLException {
         String history = "SELECT version || ':' || success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank";
-        assertThat(query(String.class, history)).containsExactly("1:true", "2:true", "3:true", "4:true", "5:true", "6:true", "7:true");
+        assertThat(query(String.class, history)).containsExactly("1:true", "2:true", "3:true", "4:true", "5:true", "6:true", "7:true", "8:true");
         Long originalTable = value(Long.class, "SELECT 'users'::regclass::oid::bigint");
 
         try (var restarted = new SpringApplicationBuilder(MindReflectApplication.class)
@@ -440,7 +441,7 @@ class DatabaseSchemaTest {
                         "--spring.datasource.password=" + postgres.getPassword())) {
             assertThat(restarted.getBean(Flyway.class).validateWithResult().validationSuccessful).isTrue();
         }
-        assertThat(query(String.class, history)).containsExactly("1:true", "2:true", "3:true", "4:true", "5:true", "6:true", "7:true");
+        assertThat(query(String.class, history)).containsExactly("1:true", "2:true", "3:true", "4:true", "5:true", "6:true", "7:true", "8:true");
         assertThat(value(Long.class, "SELECT 'users'::regclass::oid::bigint")).isEqualTo(originalTable);
     }
 
@@ -456,13 +457,13 @@ class DatabaseSchemaTest {
                 .cleanDisabled(true)
                 .load();
 
-        assertThat(privateSchema.migrate().migrationsExecuted).isEqualTo(7);
+        assertThat(privateSchema.migrate().migrationsExecuted).isEqualTo(8);
         assertThat(privateSchema.validateWithResult().validationSuccessful).isTrue();
         assertThat(privateSchema.migrate().migrationsExecuted).isZero();
         assertThat(value(Long.class, """
                 SELECT count(*) FROM information_schema.tables
                 WHERE table_schema = 'mindreflect' AND table_type = 'BASE TABLE' AND table_name <> 'flyway_schema_history'
-                """)).isEqualTo(16L);
+                """)).isEqualTo(17L);
         UUID user = value(UUID.class, """
                 INSERT INTO mindreflect.users (name, email, password_hash)
                 VALUES ('Synthetic user', 'private@example.test', repeat('a', 64))

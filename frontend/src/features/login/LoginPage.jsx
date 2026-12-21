@@ -91,6 +91,7 @@ export default function LoginPage() {
           value={values.email} onChange={change} error={errors.email} readOnly={pending} />
         <AuthField name="password" label="Password" type="password" autoComplete="current-password"
           value={values.password} onChange={change} error={errors.password} readOnly={pending} />
+        <Link to="/forgot-password" className="justify-self-end font-semibold underline underline-offset-4">Forgot password?</Link>
         <button type="submit" className="registration-submit" disabled={pending}>
           {pending ? 'Signing in…' : 'Sign in'} {!pending && <ArrowRight size={18} aria-hidden="true" />}
         </button>

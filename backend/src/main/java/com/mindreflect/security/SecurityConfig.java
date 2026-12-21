@@ -190,7 +190,8 @@ class SecurityConfig {
                         .accessDeniedHandler((request, response, failure) ->
                                 writeError(response, mapper, 403, "ACCESS_DENIED", "Access denied.")))
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers(HttpMethod.POST, REGISTER_PATH, LOGIN, REFRESH, LOGOUT, VERIFY_EMAIL).permitAll()
+                        .requestMatchers(HttpMethod.POST, REGISTER_PATH, LOGIN, REFRESH, LOGOUT, VERIFY_EMAIL,
+                                FORGOT_PASSWORD, RESET_PASSWORD).permitAll()
                         .requestMatchers(HttpMethod.GET, HEALTH_PATH).permitAll()
                         .requestMatchers(adminRoutes).hasRole("ADMIN")
                         .requestMatchers(privateRoutes).authenticated()
@@ -215,6 +216,8 @@ class SecurityConfig {
         source.registerCorsConfiguration(CONSENTS, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
         source.registerCorsConfiguration(EMAIL_VERIFICATION, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
         source.registerCorsConfiguration(VERIFY_EMAIL, corsPolicy(origins, false, HttpMethod.POST));
+        source.registerCorsConfiguration(FORGOT_PASSWORD, corsPolicy(origins, false, HttpMethod.POST));
+        source.registerCorsConfiguration(RESET_PASSWORD, corsPolicy(origins, false, HttpMethod.POST));
         source.registerCorsConfiguration(REGISTER_PATH, corsPolicy(origins, false, HttpMethod.POST));
         source.registerCorsConfiguration(CONVERSATIONS, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.POST));
         source.registerCorsConfiguration(CONVERSATION_DETAIL, corsPolicy(origins, false, HttpMethod.GET, HttpMethod.PATCH, HttpMethod.DELETE));

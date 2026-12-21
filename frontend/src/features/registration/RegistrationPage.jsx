@@ -1,30 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Circle } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { registerUser } from './registrationApi.js'
-import { passwordRequirements, validationErrors } from './registrationValidation.js'
+import { validationErrors } from './registrationValidation.js'
+import PasswordRequirements from './PasswordRequirements.jsx'
 import AuthField from '../auth/AuthField.jsx'
 import AuthLayout from '../auth/AuthLayout.jsx'
 
 const initialValues = { name: '', email: '', password: '', confirmPassword: '' }
-
-function PasswordRequirements({ password }) {
-  return (
-    <ul id="password-requirements" aria-label="Password requirements" className="registration-requirements">
-      {passwordRequirements.map(({ label, test }) => {
-        const met = Boolean(password) && test(password)
-        const Icon = met ? Check : Circle
-        return (
-          <li key={label} className={met ? 'requirement-met' : undefined}>
-            <Icon size={13} aria-hidden="true" />
-            <span>{label}<span className="sr-only">{met ? ' met' : ' required'}</span></span>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
 
 export default function RegistrationPage() {
   const [values, setValues] = useState(initialValues)

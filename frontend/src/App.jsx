@@ -3,6 +3,8 @@ import { Link, Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './features/auth/ProtectedRoute.jsx'
 import Dashboard from './features/dashboard/Dashboard.jsx'
 import LoginPage from './features/login/LoginPage.jsx'
+import ForgotPasswordPage from './features/passwordRecovery/ForgotPasswordPage.jsx'
+import ResetPasswordPage from './features/passwordRecovery/ResetPasswordPage.jsx'
 import OnboardingPage from './features/onboarding/OnboardingPage.jsx'
 import RegistrationPage from './features/registration/RegistrationPage.jsx'
 import LandingPage from './pages/LandingPage.jsx'
@@ -38,6 +40,8 @@ export default function App() {
     <Routes>
       <Route path="/register" element={<RegistrationPage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
       <Route path="/chat/:conversationId?" element={<ProtectedRoute><Suspense fallback={<p role="status">Loading conversations…</p>}><ChatPage /></Suspense></ProtectedRoute>} />
       <Route path="/mood" element={<ProtectedRoute><Suspense fallback={<p role="status">Loading mood tracker…</p>}><MoodPage /></Suspense></ProtectedRoute>} />

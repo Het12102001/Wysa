@@ -38,6 +38,8 @@ class EmailVerificationIntegrationTest {
     private static final String STATUS = "/api/v1/users/me/email-verification";
     private static final String CONFIRM = "/api/v1/auth/verify-email";
     private static final String NOTIFICATIONS = "/api/v1/notifications/preferences";
+    private static final String FORGOT = "/api/v1/auth/forgot-password";
+    private static final String RESET = "/api/v1/auth/reset-password";
     private static final AtomicReference<String> LAST_DELIVERY = new AtomicReference<>();
     private static final AtomicBoolean FAIL_DELIVERY = new AtomicBoolean();
     private static final HttpServer MAILBOX = mailbox();
@@ -130,6 +132,59 @@ class EmailVerificationIntegrationTest {
         assertThat(account.headers().firstValue("X-Frame-Options")).contains("DENY");
         assertThat(account.headers().firstValue("Content-Security-Policy")).isPresent();
         assertThat(account.headers().firstValue("X-Request-ID")).isPresent();
+    }
+
+    @Test
+    void resetsPasswordWithOneUseAndRevokesAccessAndRefreshSessions() throws Exception {
+        var owner = account();
+        var oldLogin = send("POST", "/api/v1/auth/login", null, Map.of("email", owner.email(), "password", "Synthetic@12345"));
+        String cookie = oldLogin.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+        var unknown = send("POST", FORGOT, null, Map.of("email", UUID.randomUUID() + "@example.test"));
+        assertThat(unknown.statusCode()).isEqualTo(202);
+        String token = issueReset(owner);
+        assertThat(jdbc.queryForObject("SELECT token_hash FROM password_resets WHERE user_id = ?", String.class, owner.id()))
+                .hasSize(64).isNotEqualTo(token);
+        assertThat(send("POST", RESET, null, Map.of("token", token, "password", "weak")).statusCode()).isEqualTo(400);
+        var credentials = Map.of("token", token, "password", "FreshSynthetic@12345");
+        assertThat(send("POST", RESET, null, credentials).statusCode()).isEqualTo(204);
+        assertThat(send("POST", RESET, null, credentials).statusCode()).isEqualTo(400);
+        assertThat(send("GET", "/api/v1/users/me", owner.bearer(), null).statusCode()).isEqualTo(401);
+        var refresh = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/auth/refresh"))
+                .header("Origin", ORIGIN).header("X-MindReflect-CSRF", "1").header("Cookie", cookie)
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{}")).build();
+        assertThat(http.send(refresh, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
+        assertThat(send("POST", "/api/v1/auth/login", null,
+                Map.of("email", owner.email(), "password", "Synthetic@12345")).statusCode()).isEqualTo(401);
+        assertThat(send("POST", "/api/v1/auth/login", null,
+                Map.of("email", owner.email(), "password", "FreshSynthetic@12345")).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void rejectsExpiredAndSupersededPasswordResetLinks() throws Exception {
+        var owner = account();
+        String expired = issueReset(owner);
+        jdbc.update("UPDATE password_resets SET issued_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' WHERE user_id = ?", owner.id());
+        assertThat(send("POST", RESET, null, Map.of("token", expired, "password", "FreshSynthetic@12345")).statusCode()).isEqualTo(400);
+        String replaced = issueReset(owner);
+        jdbc.update("UPDATE password_resets SET issued_at = now() - interval '2 minutes' WHERE user_id = ?", owner.id());
+        String latest = issueReset(owner);
+        assertThat(send("POST", RESET, null, Map.of("token", replaced, "password", "FreshSynthetic@12345")).statusCode()).isEqualTo(400);
+        assertThat(send("POST", RESET, null, Map.of("token", latest, "password", "FreshSynthetic@12345")).statusCode()).isEqualTo(204);
+    }
+
+    private String issueReset(Account owner) throws Exception {
+        LAST_DELIVERY.set(null);
+        var response = send("POST", FORGOT, null, Map.of("email", owner.email()));
+        assertThat(response.statusCode()).isEqualTo(202);
+        assertThat(response.body()).isEmpty();
+        for (int attempt = 0; attempt < 100 && LAST_DELIVERY.get() == null; attempt++) Thread.sleep(50);
+        String delivery = LAST_DELIVERY.get();
+        assertThat(delivery != null).isTrue();
+        var mail = json.readTree(delivery);
+        assertThat(mail.path("to").get(0).asString()).isEqualTo(owner.email());
+        var link = Pattern.compile(ORIGIN + "/reset-password#token=([A-Za-z0-9_-]{43})").matcher(mail.path("text").asString());
+        assertThat(link.find()).isTrue();
+        return link.group(1);
     }
 
     private Account account() throws Exception {
