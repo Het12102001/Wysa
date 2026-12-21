@@ -5,7 +5,7 @@ Supabase manages production PostgreSQL. The backend runs with `SPRING_PROFILES_A
 1. Open the Supabase project's Connect panel. Use the direct connection on port 5432 when the backend can reach it. For an IPv4-only backend, use the shared Supavisor **session** pooler connection on port 5432. Use the selected endpoint's host and username format for both login roles. Direct connections use the role name and the shared pooler uses `<role>.<project-ref>`. Avoid transaction-mode pooler endpoints for Flyway and the application pool. [Supabase PostgreSQL connection options](https://supabase.com/docs/guides/database/connecting-to-postgres)
 2. Enable SSL enforcement in Supabase. Download the project CA certificate and make it available to the backend at the path in `DB_SSL_ROOT_CERT`. The JDBC URL uses `sslmode=verify-full` to validate the certificate and hostname for both Spring and Flyway. Use an absolute path without whitespace or JDBC URL query delimiters for the certificate mount. [Supabase SSL enforcement](https://supabase.com/docs/guides/platform/ssl-enforcement)
 3. Disable the Data API in the Supabase dashboard and keep `mindreflect` out of the exposed schema list. Provision that schema before deployment, owned by the dedicated migration role. Restrict schema and table privileges for `PUBLIC`, `anon`, `authenticated`, and `service_role`. Give the separate runtime role `CONNECT`, schema `USAGE`, and only the explicit table permissions each implemented feature needs. Keep schema creation, DDL and Flyway history access with the migration role. For consent history, grant the runtime role only `SELECT` and `INSERT` on `mindreflect.consent_events` when consent writes are enabled. Account deletion can still cascade from `users`. Leave provider-managed schemas and roles untouched. [Supabase Data API controls](https://supabase.com/docs/guides/api/securing-your-api)
-4. Set the values below in the backend hosting platform's secret and environment configuration. The runtime and Flyway credentials must stay server-side. Set `VITE_API_BASE_URL` at frontend build time to the public HTTPS Spring origin. Configure `CORS_ALLOWED_ORIGINS` with the deployed HTTPS frontend origin. Bring up one backend instance first and verify Flyway completes before exposing the service.
+4. Set the values below in the backend hosting platform's secret and environment configuration. The runtime and Flyway credentials must stay server-side. Set `VITE_API_BASE_URL` to the public HTTPS Spring origin if the browser calls the backend directly. Configure `CORS_ALLOWED_ORIGINS` with the deployed HTTPS frontend origin. Bring up one backend instance first and verify Flyway completes before exposing the service.
 5. Check that the health endpoint returns `UP` from the deployment and is readable from the frontend origin. Confirm TLS for both database logins and verify the runtime role cannot change the schema or update Flyway history. Review the connection budget before scaling backend instances.
 
 For registration, the runtime role needs `SELECT` and `INSERT` on `mindreflect.users` and `mindreflect.user_preferences`. Database defaults are read back by Hibernate. The registration transaction has no write access requirement on consent or token tables.
@@ -56,3 +56,24 @@ Apply Flyway V8 for Forgot Password. Grant the runtime role `SELECT`, `INSERT`, 
 The frontend applies a production content policy to the built HTML. Configure a same-origin API proxy or set `VITE_API_BASE_URL` at build time to the exact HTTPS Spring API origin. Vercel uses the checked-in frontend headers. An alternate HTTPS host must apply the corresponding frame, referrer, permissions, and transport policies. Keep the public Spring service behind a trusted HTTPS endpoint and apply HSTS and ingress limits there. Spring ignores client forwarding headers for application identity and rate limits. [Vercel project settings](https://vercel.com/docs/project-configuration)
 
 Flyway migrations and authentication have been verified locally. Supabase staging migration, runtime grants, and deployed browser verification remain pending.
+
+## Render portfolio deployment
+
+Connect the GitHub repository in Render and use branch `main` for both services. Keep PostgreSQL on Supabase.
+
+| Render service | Settings |
+| --- | --- |
+| Backend | Free Web Service with the Docker runtime. Set the root directory to `backend` and the health check path to `/actuator/health`. The Dockerfile uses port `10000`. |
+| Frontend | Static Site with the root directory `frontend`. Set Node to version 24, build with `npm ci && npm run build`, and publish `dist`. |
+
+Use the frontend's HTTPS URL for backend `CORS_ALLOWED_ORIGINS`. Set `AUTH_COOKIE_SECURE=true` and `AUTH_COOKIE_SAME_SITE=Lax`. Add the Supabase certificate as a Render secret file and set `DB_SSL_ROOT_CERT` to its mounted path. Enter the remaining required database and JWT values from the table above in the backend service environment.
+
+Leave `VITE_API_BASE_URL` unset for the Render build. In the static site's redirect and rewrite settings, add the following **Rewrite** rules in order so the browser uses the frontend origin for API requests and refresh cookies. [Render rewrite documentation](https://render.com/docs/redirects-rewrites)
+
+| Source | Destination |
+| --- | --- |
+| `/api/*` | `https://<backend-service>.onrender.com/api/*` |
+| `/actuator/health` | `https://<backend-service>.onrender.com/actuator/health` |
+| `/*` | `/index.html` |
+
+Add the response headers in `frontend/vercel.json` using the static site's Headers settings, including `Cache-Control: no-store` on the verification and password reset routes. Keep real email and the scheduler disabled for the initial demo. Verify the backend health route, sign in through the static site, reload the browser, and save a synthetic mood check-in before sharing the link. [Render static sites](https://render.com/docs/static-sites)
